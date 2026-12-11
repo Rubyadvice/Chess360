@@ -3,7 +3,7 @@
   <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
     <BuildActionEntries>
       <BuildActionEntry buildForTesting="YES" buildForRunning="YES" buildForProfiling="YES" buildForArchiving="YES" buildForAnalyzing="YES">
-        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B7C100000000000000000024" BuildableName="ChessMobile.app" BlueprintName="ChessMobile" ReferencedContainer="container:MBChess.xcodeproj"/>
+        <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B7C100000000000000000024" BuildableName="Chess360.app" BlueprintName="ChessMobile" ReferencedContainer="container:MBChess.xcodeproj"/>
       </BuildActionEntry>
     </BuildActionEntries>
   </BuildAction>
@@ -16,12 +16,12 @@
   </TestAction>
   <LaunchAction buildConfiguration="Development" selectedDebuggerIdentifier="Xcode.DebuggerFoundation.Debugger.LLDB" selectedLauncherIdentifier="Xcode.DebuggerFoundation.Launcher.LLDB" launchStyle="0">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B7C100000000000000000024" BuildableName="ChessMobile.app" BlueprintName="ChessMobile" ReferencedContainer="container:MBChess.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B7C100000000000000000024" BuildableName="Chess360.app" BlueprintName="ChessMobile" ReferencedContainer="container:MBChess.xcodeproj"/>
     </BuildableProductRunnable>
   </LaunchAction>
   <ProfileAction buildConfiguration="Deployment">
     <BuildableProductRunnable runnableDebuggingMode="0">
-      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B7C100000000000000000024" BuildableName="ChessMobile.app" BlueprintName="ChessMobile" ReferencedContainer="container:MBChess.xcodeproj"/>
+      <BuildableReference BuildableIdentifier="primary" BlueprintIdentifier="B7C100000000000000000024" BuildableName="Chess360.app" BlueprintName="ChessMobile" ReferencedContainer="container:MBChess.xcodeproj"/>
     </BuildableProductRunnable>
   </ProfileAction>
   <AnalyzeAction buildConfiguration="Development"/>

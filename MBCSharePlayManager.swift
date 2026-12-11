@@ -231,7 +231,7 @@ public class MBCSharePlayManager : NSObject {
 struct ChessTogether: GroupActivity {
     public var metadata: GroupActivityMetadata {
         var metadata = GroupActivityMetadata()
-        metadata.title = NSLocalizedString("Chess", comment: "Play Chess Together")
+        metadata.title = NSLocalizedString("Chess360", comment: "Play Chess Together")
         metadata.type = .generic
         return metadata
     }

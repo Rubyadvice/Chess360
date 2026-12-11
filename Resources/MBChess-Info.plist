@@ -60,7 +60,7 @@
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
-	<string>Chess</string>
+	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleGetInfoString</key>
 	<string>$(CURRENT_PROJECT_VERSION), Copyright 2003–2024 Apple Inc.</string>
 	<key>CFBundleHelpBookFolder</key>
@@ -72,7 +72,9 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Chess</string>
+	<string>Chess360</string>
+	<key>CFBundleDisplayName</key>
+	<string>Chess360</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

@@ -37,7 +37,7 @@
                             <constraint firstAttribute="width" constant="282" id="200024"/>
                             <constraint firstAttribute="height" constant="19" id="200025"/>
                         </constraints>
-                        <textFieldCell key="cell" alignment="center" title="Chess" id="100006">
+                        <textFieldCell key="cell" alignment="center" title="Chess360" id="100006">
                             <font key="font" metaFont="systemBold" size="14"/>
                             <color key="textColor" name="controlTextColor" catalog="System" colorSpace="catalog"/>
                             <color key="backgroundColor" name="textBackgroundColor" catalog="System" colorSpace="catalog"/>

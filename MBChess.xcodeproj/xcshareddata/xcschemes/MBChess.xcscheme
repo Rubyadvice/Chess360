@@ -15,7 +15,7 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "950BD10E0A1E582B00395116"
-               BuildableName = "Chess.app"
+               BuildableName = "Chess360.app"
                BlueprintName = "MBChess"
                ReferencedContainer = "container:MBChess.xcodeproj">
             </BuildableReference>
@@ -31,7 +31,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "950BD10E0A1E582B00395116"
-            BuildableName = "Chess.app"
+            BuildableName = "Chess360.app"
             BlueprintName = "MBChess"
             ReferencedContainer = "container:MBChess.xcodeproj">
          </BuildableReference>
@@ -54,7 +54,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "950BD10E0A1E582B00395116"
-            BuildableName = "Chess.app"
+            BuildableName = "Chess360.app"
             BlueprintName = "MBChess"
             ReferencedContainer = "container:MBChess.xcodeproj">
          </BuildableReference>
@@ -71,7 +71,7 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "950BD10E0A1E582B00395116"
-            BuildableName = "Chess.app"
+            BuildableName = "Chess360.app"
             BlueprintName = "MBChess"
             ReferencedContainer = "container:MBChess.xcodeproj">
          </BuildableReference>

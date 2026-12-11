@@ -524,7 +524,7 @@
 		950B5942049D8C73000001C9 /* MBCMoveGenerator.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; name = MBCMoveGenerator.h; path = Sources/MBCMoveGenerator.h; sourceTree = "<group>"; };
 		950B5943049D8C73000001C9 /* MBCMoveGenerator.mm */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.objcpp; name = MBCMoveGenerator.mm; path = Sources/MBCMoveGenerator.mm; sourceTree = "<group>"; };
 		950BD16F0A1E582B00395116 /* MBChess-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = "MBChess-Info.plist"; path = "Resources/MBChess-Info.plist"; sourceTree = "<group>"; };
-		950BD1700A1E582B00395116 /* Chess.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chess.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		950BD1700A1E582B00395116 /* Chess360.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chess360.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		950EE08807769701004ED524 /* Chess.plist */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text.plist.xml; name = Chess.plist; path = Resources/Chess.plist; sourceTree = "<group>"; };
 		950EE08907769701004ED524 /* Chess.txt */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; name = Chess.txt; path = Resources/Chess.txt; sourceTree = "<group>"; };
 		95261CDC1478580E004EF501 /* background.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = background.pdf; path = Resources/background.pdf; sourceTree = "<group>"; };
@@ -541,7 +541,7 @@
 		9575D07F14254A8100E65579 /* MBCBoardWin.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = MBCBoardWin.h; path = Sources/MBCBoardWin.h; sourceTree = "<group>"; };
 		9575D08014254A8100E65579 /* MBCBoardWin.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = MBCBoardWin.mm; path = Sources/MBCBoardWin.mm; sourceTree = "<group>"; };
 		95844C900A670C1E0068CA82 /* sjeng.ChessEngine */ = {isa = PBXFileReference; explicitFileType = "compiled.mach-o.executable"; includeInIndex = 0; path = sjeng.ChessEngine; sourceTree = BUILT_PRODUCTS_DIR; };
-		95844CF20A670C280068CA82 /* Chess Tuner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Chess Tuner.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		95844CF20A670C280068CA82 /* Chess360 Tuner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Chess360 Tuner.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		9594A40504C76CA4005DC0DD /* SpeechHelp.plist */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text.plist.xml; name = SpeechHelp.plist; path = Resources/SpeechHelp.plist; sourceTree = "<group>"; };
 		9595B6C00458E2CD00A8D2EE /* sjeng.rc */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = text; name = sjeng.rc; path = sjeng/sjeng.rc; sourceTree = "<group>"; };
 		9595F35B1467285D00FC37E4 /* GameKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = GameKit.framework; path = /System/Library/Frameworks/GameKit.framework; sourceTree = "<absolute>"; };
@@ -652,7 +652,7 @@
 		B7C100000000000000000008 /* MBCBoard.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCBoard.mm; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000009 /* MBCMoveGenerator.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCMoveGenerator.mm; sourceTree = SOURCE_ROOT; };
 		B7C10000000000000000000A /* MBCPlayer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCPlayer.mm; sourceTree = SOURCE_ROOT; };
-		B7C10000000000000000000B /* ChessMobile.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ChessMobile.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7C10000000000000000000B /* Chess360.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chess360.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7C100000000000000000031 /* ChessMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileUITests/ChessMobileUITests.swift; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000032 /* ChessMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChessMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -754,11 +754,11 @@
 		19C28FACFE9D520D11CA2CBB /* Products */ = {
 			isa = PBXGroup;
 			children = (
-				950BD1700A1E582B00395116 /* Chess.app */,
+				950BD1700A1E582B00395116 /* Chess360.app */,
 				B7C100000000000000000032 /* ChessMobileUITests.xctest */,
-				B7C10000000000000000000B /* ChessMobile.app */,
+				B7C10000000000000000000B /* Chess360.app */,
 				95844C900A670C1E0068CA82 /* sjeng.ChessEngine */,
-				95844CF20A670C280068CA82 /* Chess Tuner.app */,
+				95844CF20A670C280068CA82 /* Chess360 Tuner.app */,
 				088506B723F30F480047C095 /* sjeng_host */,
 			);
 			name = Products;
@@ -1356,7 +1356,7 @@
 			name = MBChess;
 			productInstallPath = "$(SYSTEM_APPS_DIR)";
 			productName = MBChess;
-			productReference = 950BD1700A1E582B00395116 /* Chess.app */;
+			productReference = 950BD1700A1E582B00395116 /* Chess360.app */;
 			productType = "com.apple.product-type.application";
 		};
 		95844C6B0A670C1E0068CA82 /* sjeng */ = {
@@ -1396,7 +1396,7 @@
 			name = ChessTuner;
 			productInstallPath = "$(SYSTEM_APPS_DIR)";
 			productName = MBChess;
-			productReference = 95844CF20A670C280068CA82 /* Chess Tuner.app */;
+			productReference = 95844CF20A670C280068CA82 /* Chess360 Tuner.app */;
 			productType = "com.apple.product-type.application";
 		};
 		B7C100000000000000000024 /* ChessMobile */ = {
@@ -1411,7 +1411,7 @@
 			dependencies = ();
 			name = ChessMobile;
 			productName = ChessMobile;
-			productReference = B7C10000000000000000000B /* ChessMobile.app */;
+			productReference = B7C10000000000000000000B /* Chess360.app */;
 			productType = "com.apple.product-type.application";
 		};
 		B7C100000000000000000038 /* ChessMobileUITests */ = {
@@ -2047,7 +2047,7 @@
 				ORDER_FILE = Chess.order;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess;
-				PRODUCT_NAME = Chess;
+				PRODUCT_NAME = Chess360;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "MBChess-Bridging-Header.h";
@@ -2093,7 +2093,7 @@
 				ORDER_FILE = Chess.order;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess;
-				PRODUCT_NAME = Chess;
+				PRODUCT_NAME = Chess360;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "MBChess-Bridging-Header.h";
@@ -2136,7 +2136,7 @@
 				MARKETING_VERSION = 3.18;
 				ORDER_FILE = Chess.order;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess;
-				PRODUCT_NAME = Chess;
+				PRODUCT_NAME = Chess360;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "MBChess-Bridging-Header.h";
@@ -2281,7 +2281,7 @@
 				LIBRARY_SEARCH_PATHS = "";
 				OTHER_CFLAGS = "";
 				OTHER_LDFLAGS = "";
-				PRODUCT_NAME = "Chess Tuner";
+				PRODUCT_NAME = "Chess360 Tuner";
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ChessTuner-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
@@ -2312,7 +2312,7 @@
 				LIBRARY_SEARCH_PATHS = "";
 				OTHER_CFLAGS = "";
 				OTHER_LDFLAGS = "";
-				PRODUCT_NAME = "Chess Tuner";
+				PRODUCT_NAME = "Chess360 Tuner";
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ChessTuner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -2341,7 +2341,7 @@
 				LIBRARY_SEARCH_PATHS = "";
 				OTHER_CFLAGS = "";
 				OTHER_LDFLAGS = "";
-				PRODUCT_NAME = "Chess Tuner";
+				PRODUCT_NAME = "Chess360 Tuner";
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ChessTuner-Bridging-Header.h";
 				SWIFT_VERSION = 5.0;
@@ -2375,7 +2375,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess.Mobile;
-				PRODUCT_NAME = ChessMobile;
+				PRODUCT_NAME = Chess360;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -2407,7 +2407,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess.Mobile;
-				PRODUCT_NAME = ChessMobile;
+				PRODUCT_NAME = Chess360;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -2439,7 +2439,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess.Mobile;
-				PRODUCT_NAME = ChessMobile;
+				PRODUCT_NAME = Chess360;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;

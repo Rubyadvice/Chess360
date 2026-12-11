@@ -1,7 +1,7 @@
 /* Localized versions of Info.plist keys */
 
-CFBundleName = "Chess";
-CFBundleDisplayName = "Chess";
+CFBundleName = "Chess360 Tuner";
+CFBundleDisplayName = "Chess360 Tuner";
 NSHumanReadableCopyright = "Copyright 2003–2024 Apple Inc.";
 game = "Chess Game";
 moves= "Moves (PGN)";

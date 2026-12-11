@@ -3,7 +3,11 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDisplayName</key>
-    <string>Chess</string>
+    <string>Chess360</string>
+    <key>CFBundleName</key>
+    <string>Chess360</string>
+    <key>ITSAppUsesNonExemptEncryption</key>
+    <false/>
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>

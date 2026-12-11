@@ -785,7 +785,7 @@ static NSString *PGNTag(NSString *value, NSString *fallback)
 	NSString *		humanb	=
     [NSString stringWithFormat:@"%@, %@", bl, bf];
 	NSString * 		engine 		= 
-    [NSString stringWithFormat:@"Apple Chess %@",
+    [NSString stringWithFormat:@"Chess360 %@",
      [[NSBundle mainBundle] 
       objectForInfoDictionaryKey:@"CFBundleVersion"]];
 	NSString * white;
