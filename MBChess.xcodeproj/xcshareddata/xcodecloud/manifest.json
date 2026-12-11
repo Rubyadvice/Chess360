@@ -1,0 +1,9 @@
+{
+  "id" : "2d5bd420-ab0e-4703-b6cd-545d37aca4e9",
+  "targets" : [
+    {
+      "id" : "1e8c597e-4099-477e-bcd8-55e381892795",
+      "name" : "ChessMobile"
+    }
+  ]
+}
