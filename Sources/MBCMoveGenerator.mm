@@ -116,6 +116,8 @@
 {
     if (fCounting) {
         MBCPieces newPos    = fPosition;
+        if (piece == PAWN && to == newPos.fEnPassant)
+            newPos.fBoard[Square(Col(to), Row(from))] = EMPTY;
         newPos.fBoard[to]   = newPos.fBoard[from];
         newPos.fBoard[from] = EMPTY;
         

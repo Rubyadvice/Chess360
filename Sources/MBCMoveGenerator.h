@@ -94,9 +94,9 @@ typedef uint64_t MBCBoardMask;
 // An MBCPieceMoves collects all legal moves for one piece type
 //
 struct MBCPieceMoves {
-	int				fNumInstances; // Max. 16 (Pawns in crazyhouse)
-	MBCSquare		fFrom[16];
-	MBCBoardMask	fTo[16];
+	int				fNumInstances;
+	MBCSquare		fFrom[kBoardSquares];
+	MBCBoardMask	fTo[kBoardSquares];
 };
 //
 // An MBCMoveCollection collects all legal moves

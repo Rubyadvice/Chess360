@@ -86,6 +86,8 @@
 - (MBCMove *) lastPonder;
 - (MBCMove *) lastEngineMove;
 - (void) setGame:(MBCVariant)variant fen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves;
+- (void)setGame:(MBCVariant)variant fen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves
+     initialFen:(NSString *)initialFen initialHolding:(NSString *)initialHolding;
 - (void) takeback;
 
 //

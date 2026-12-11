@@ -1,6 +1,42 @@
+Chess360
+========
+
+Chess360 extends Apple's published Chess source with an iPhone and iPad app,
+shared game rules, and regression tests. The original distribution notices
+follow below.
+
 This is the source code for Apple's Chess.app Version 3.0, as shipped
 in MacOS X 10.8. This project consists of two components:
 The Chess engine, "sjeng", and the graphical frontend.
+
+Build and test on macOS
+-----------------------
+Use Xcode 27.2 or run the following from the checkout to build and test
+with local signing disabled:
+
+    Tests/run.sh
+
+The test runner builds the Development scheme, exercises the app's board,
+document and PGN code, and checks the bundled Sjeng engine. It requires
+Xcode command-line tools and Python 3. Xcode generates both opening books
+in the app bundle during the build. The public configuration uses the
+OpenGL renderer and the AppIcon asset catalog. Set
+CHESS_OPTIONAL_ASSET_EXCLUSIONS in an optional ChessOptional.xcconfig
+if you have the tools and want to compile the optional assets.
+
+iPhone and iPad
+---------------
+Open the ChessMobile scheme in MBChess.xcodeproj and choose an iPhone or
+iPad simulator. The app supports iOS and iPadOS 17 or later. A physical
+device build needs a development signing team.
+
+The mobile app uses the shared board rules and .game format. It runs its
+own offline computer opponent, supports touch play for each chess variant,
+and can open saved games or export PGN through Files.
+
+    Tests/run-mobile-core.sh
+    xcodebuild -project MBChess.xcodeproj -scheme ChessMobile test \
+      -destination 'platform=iOS Simulator,name=iPhone 18 Pro'
 
 "sjeng", contained in the "sjeng" subdirectory, is distributed under the
 terms of the GNU General Public License. See sjeng/COPYING for

@@ -1,4 +1,6 @@
-#include "<DEVELOPER_DIR>/AppleInternal/XcodeConfig/PlatformSupport.xcconfig"
+// The public build uses the OpenGL renderer and the asset catalog icon.
+EXCLUDED_SOURCE_FILE_NAMES = $(inherited) $(CHESS_OPTIONAL_ASSET_EXCLUSIONS)
+CHESS_OPTIONAL_ASSET_EXCLUSIONS = *.metal AppIcon.icon
 #include? "ChessOptional.xcconfig"
 
 CODE_SIGN_IDENTITY = -

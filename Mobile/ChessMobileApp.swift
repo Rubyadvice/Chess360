@@ -1,0 +1,564 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+@main
+struct ChessMobileApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ChessScreen()
+        }
+    }
+}
+
+private let accent = Color(red: 0.80, green: 0.94, blue: 0.57)
+private let screenColor = Color(red: 0.075, green: 0.095, blue: 0.085)
+private let panel = Color(red: 0.108, green: 0.132, blue: 0.115)
+
+enum BoardPalette: String, CaseIterable, Identifiable {
+    case moss = "Moss", slate = "Slate", walnut = "Walnut"
+    var id: String { rawValue }
+
+    var light: Color {
+        switch self {
+        case .moss: Color(red: 0.83, green: 0.85, blue: 0.70)
+        case .slate: Color(red: 0.83, green: 0.86, blue: 0.88)
+        case .walnut: Color(red: 0.87, green: 0.75, blue: 0.59)
+        }
+    }
+
+    var dark: Color {
+        switch self {
+        case .moss: Color(red: 0.38, green: 0.49, blue: 0.35)
+        case .slate: Color(red: 0.36, green: 0.46, blue: 0.54)
+        case .walnut: Color(red: 0.52, green: 0.33, blue: 0.23)
+        }
+    }
+}
+
+struct ChessScreen: View {
+    @Environment(\.scenePhase) private var scenePhase
+    @StateObject private var game = ChessGame()
+    @AppStorage("ChessMobile.palette") private var palette: BoardPalette = .moss
+    @AppStorage("ChessMobile.coordinates") private var coordinates = true
+    @AppStorage("ChessMobile.speak") private var speak = false
+    @State private var flipped = false
+    @State private var showNew = false
+    @State private var showSettings = false
+    @State private var showHistory = false
+    @State private var showImport = false
+    @State private var exportDocument: ChessTransfer?
+    @State private var exportType = ChessTransfer.gameType
+    @State private var showExport = false
+    @State private var fileError: String?
+    @State private var showResign = false
+    @State private var showDraw = false
+
+    var body: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let height = geometry.size.height
+            let sideBySide = width >= 770 || (width >= 620 && height < 530)
+            VStack(spacing: 0) {
+                header(compact: height < 520)
+                ScrollView {
+                    if sideBySide {
+                        let boardSize = max(240, min(690, width - 320, height - 122 - (game.variant == .crazyhouse ? 114 : 0)))
+                        HStack(alignment: .top, spacing: width >= 900 ? 36 : 20) {
+                            boardColumn(size: boardSize, showStatus: false)
+                                .frame(width: boardSize)
+                            sidebar
+                                .frame(minWidth: 230, idealWidth: 300, maxWidth: 340)
+                        }
+                        .frame(maxWidth: 1120)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 20)
+                    } else {
+                        let boardSize = min(660, width - 32)
+                        VStack(spacing: 16) {
+                            boardColumn(size: boardSize, showStatus: true)
+                            actionBar
+                            recentMoves
+                        }
+                        .frame(width: boardSize)
+                        .padding(.vertical, 14)
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.top)
+                .frame(maxWidth: .infinity)
+            }
+        }
+        .background(screenColor.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+        .tint(accent)
+        .sheet(isPresented: $showNew) {
+            NewGameSheet(variant: game.variant, players: game.players, level: game.level) { variant, players, level in
+                flipped = players == .computerWhite
+                game.newGame(variant: variant, players: players, level: level)
+            }
+        }
+        .sheet(isPresented: $showSettings) { settingsSheet }
+        .sheet(isPresented: $showHistory) {
+            NavigationStack {
+                MoveHistory(labels: game.labels)
+                    .padding()
+                    .background(screenColor)
+                    .navigationTitle("Move History")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showHistory = false } } }
+            }
+        }
+        .confirmationDialog("Promote pawn", isPresented: Binding(
+            get: { !game.promotions.isEmpty },
+            set: { if !$0 { game.cancelPromotion() } }
+        ), titleVisibility: .visible) {
+            ForEach(game.promotions) { move in
+                if let promotion = move.promotion, let piece = ChessPiece.promotion(promotion, white: game.whiteToMove) {
+                    Button(piece.name) { game.promote(move) }
+                }
+            }
+        }
+        .fileImporter(isPresented: $showImport, allowedContentTypes: [ChessTransfer.gameType]) { result in
+            do {
+                openGame(at: try result.get())
+            } catch { showFileError(error) }
+        }
+        .onOpenURL { openGame(at: $0) }
+        .fileExporter(isPresented: $showExport, document: exportDocument, contentType: exportType,
+                      defaultFilename: "Chess Game") { result in
+            if case let .failure(error) = result { showFileError(error) }
+        }
+        .alert("Resign this game?", isPresented: $showResign) {
+            Button("Resign", role: .destructive) { game.resign() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Do both players agree to a draw?", isPresented: $showDraw) {
+            Button("Agree to Draw") { game.agreeDraw() }
+            Button("Cancel", role: .cancel) {}
+        }
+        .alert("Chess Files", isPresented: Binding(
+            get: { fileError != nil },
+            set: { if !$0 { fileError = nil } }
+        )) {
+            Button("OK") { fileError = nil }
+        } message: {
+            Text(fileError ?? "")
+        }
+        .onAppear {
+            flipped = game.players == .computerWhite
+            game.activate()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active { game.activate() }
+            if phase == .background { game.suspend() }
+        }
+    }
+
+    private func header(compact: Bool) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "checkerboard.rectangle")
+                .font(.system(size: compact ? 21 : 26, weight: .semibold))
+                .foregroundStyle(accent)
+                .accessibilityHidden(true)
+            Text("Chess")
+                .font(.system(size: compact ? 25 : 33, weight: .semibold, design: .serif))
+                .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Menu {
+                Button("New Game", systemImage: "plus.square") { showNew = true }
+                    .keyboardShortcut("n")
+                Button("Open Saved Game", systemImage: "folder") { showImport = true }
+                    .keyboardShortcut("o")
+                Button("Save Game", systemImage: "square.and.arrow.down") { export(ChessTransfer.gameType) }
+                    .keyboardShortcut("s")
+                Button("Export PGN", systemImage: "square.and.arrow.up") { export(ChessTransfer.pgnType) }
+                Divider()
+                Button("Settings", systemImage: "gearshape") { showSettings = true }
+                if !game.gameOver && game.isHumanTurn {
+                    Divider()
+                    if game.players == .twoPlayers {
+                        Button("Agree to Draw", systemImage: "equal") { showDraw = true }
+                    }
+                    Button("Resign", systemImage: "flag", role: .destructive) { showResign = true }
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.title3.weight(.semibold))
+                    .frame(width: 44, height: 44)
+                    .background(.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            }
+            .accessibilityLabel("Game menu")
+            .accessibilityIdentifier("game-menu")
+        }
+        .frame(maxWidth: 1120)
+        .padding(.horizontal, 20)
+        .padding(.vertical, compact ? 0 : 8)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var status: some View {
+        HStack(spacing: 11) {
+            Circle()
+                .fill(game.gameOver ? accent : game.whiteToMove ? .white : .black)
+                .overlay { Circle().strokeBorder(.white.opacity(0.45), lineWidth: 1) }
+                .frame(width: 12, height: 12)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(game.status)
+                    .font(.headline)
+                    .accessibilityIdentifier("game-status")
+                Text("\(game.variant.title) · \(game.players.title)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            if game.thinking { ProgressView().controlSize(.small) }
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(panel, in: RoundedRectangle(cornerRadius: 15))
+    }
+
+    private func boardColumn(size: CGFloat, showStatus: Bool) -> some View {
+        VStack(spacing: 9) {
+            if showStatus { status.padding(.bottom, 4) }
+            if game.variant == .crazyhouse { reserveRow(white: flipped) }
+            ChessBoardView(game: game, palette: palette, flipped: flipped, coordinates: coordinates)
+                .frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13)) }
+            if game.variant == .crazyhouse { reserveRow(white: !flipped) }
+        }
+    }
+
+    private var sidebar: some View {
+        VStack(spacing: 15) {
+            status
+            actionBar
+            HStack {
+                Text("Move History").font(.headline)
+                Spacer()
+                if !game.labels.isEmpty {
+                    Button("Expand", systemImage: "arrow.up.left.and.arrow.down.right") { showHistory = true }
+                        .labelStyle(.iconOnly)
+                        .accessibilityLabel("Expand move history")
+                }
+            }
+            .padding(.top, 5)
+            MoveHistory(labels: game.labels)
+                .frame(minHeight: 150, maxHeight: 360)
+                .background(panel, in: RoundedRectangle(cornerRadius: 15))
+        }
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 4) {
+            action("Undo", "arrow.uturn.backward", enabled: game.canUndo, id: "undo") { game.undo() }
+                .keyboardShortcut("z", modifiers: .command)
+            action("Hint", "lightbulb", enabled: game.canHint, id: "hint") { game.requestHint() }
+            action("Flip", "arrow.left.arrow.right", id: "flip") { flipped.toggle() }
+            action("New", "plus", id: "new-game") { showNew = true }
+            if !game.gameOver && (!game.isHumanTurn || game.players == .twoComputers) {
+                action(game.computerPaused ? "Resume" : "Pause",
+                       game.computerPaused ? "play" : "pause",
+                       id: "pause") { game.toggleComputer() }
+            }
+        }
+        .padding(5)
+        .background(panel, in: RoundedRectangle(cornerRadius: 15))
+    }
+
+    private func action(_ title: String, _ icon: String, enabled: Bool = true, id: String,
+                        perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            VStack(spacing: 5) {
+                Image(systemName: icon).font(.system(size: 17, weight: .medium))
+                Text(title).font(.caption2.weight(.medium))
+            }
+            .frame(maxWidth: .infinity, minHeight: 45)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(enabled ? accent : .secondary)
+        .disabled(!enabled)
+        .accessibilityIdentifier(id)
+    }
+
+    private var recentMoves: some View {
+        Button { showHistory = true } label: {
+            HStack(spacing: 9) {
+                Image(systemName: "list.number")
+                Text("Move History").font(.subheadline.weight(.semibold))
+                Spacer()
+                if let recent = game.labels.last {
+                    Text(recent).font(.system(.subheadline, design: .monospaced)).foregroundStyle(.secondary)
+                }
+                Image(systemName: "chevron.right").font(.caption2)
+            }
+            .padding(13)
+            .frame(minHeight: 44)
+            .background(panel, in: RoundedRectangle(cornerRadius: 13))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("move-history")
+    }
+
+    private func reserveRow(white: Bool) -> some View {
+        HStack(spacing: 7) {
+            Text(white ? "White reserve" : "Black reserve")
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+            Spacer(minLength: 3)
+            ForEach(2...6, id: \.self) { type in
+                let code = UInt8(type + (white ? 0 : 8))
+                if let piece = ChessPiece(code) {
+                    let count = game.reserves[Int(code)]
+                    Button { game.chooseReserve(piece) } label: {
+                        HStack(spacing: 2) {
+                            Text(piece.glyph).font(.system(size: 21))
+                            Text("\(count)").font(.caption2.monospacedDigit())
+                        }
+                        .frame(minWidth: 38, minHeight: 44)
+                        .foregroundStyle(game.selectedReserve == piece ? accent : .primary)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(count == 0 || game.whiteToMove != white || !game.isHumanTurn || game.gameOver)
+                    .opacity(count == 0 ? 0.30 : 1)
+                    .accessibilityLabel("\(piece.name) in \(white ? "White" : "Black") reserve, \(count)")
+                }
+            }
+        }
+        .padding(.horizontal, 7)
+        .background(panel, in: RoundedRectangle(cornerRadius: 9))
+    }
+
+    private var settingsSheet: some View {
+        NavigationStack {
+            Form {
+                Picker("Board palette", selection: $palette) {
+                    ForEach(BoardPalette.allCases) { Text($0.rawValue).tag($0) }
+                }
+                Toggle("Show coordinates", isOn: $coordinates)
+                Toggle("Speak moves", isOn: $speak)
+            }
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } } }
+        }
+    }
+
+    private func openGame(at url: URL) {
+        do {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            try game.open(Data(contentsOf: url))
+            flipped = game.players == .computerWhite
+        } catch { showFileError(error) }
+    }
+
+    private func export(_ type: UTType) {
+        guard let data = game.data(as: type) else {
+            fileError = "The current game could not be exported."
+            return
+        }
+        exportType = type
+        exportDocument = ChessTransfer(data: data)
+        showExport = true
+    }
+
+    private func showFileError(_ error: Error) {
+        if (error as NSError).code != NSUserCancelledError { fileError = error.localizedDescription }
+    }
+}
+
+struct ChessBoardView: View {
+    @ObservedObject var game: ChessGame
+    let palette: BoardPalette
+    let flipped: Bool
+    let coordinates: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            let tile = geometry.size.width / 8
+            VStack(spacing: 0) {
+                ForEach(0..<8, id: \.self) { row in
+                    HStack(spacing: 0) {
+                        ForEach(0..<8, id: \.self) { column in
+                            squareView(row: row, column: column, size: tile)
+                        }
+                    }
+                }
+            }
+            .contentShape(Rectangle())
+            .coordinateSpace(name: "chess-board")
+            .simultaneousGesture(DragGesture(minimumDistance: 10, coordinateSpace: .named("chess-board"))
+                .onEnded { drag in
+                    if let start = square(at: drag.startLocation, tile: tile),
+                       let end = square(at: drag.location, tile: tile) {
+                        game.drag(from: start, to: end)
+                    }
+                })
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Chessboard")
+    }
+
+    private func index(row: Int, column: Int) -> Int {
+        flipped ? row * 8 + (7 - column) : (7 - row) * 8 + column
+    }
+
+    private func square(at point: CGPoint, tile: CGFloat) -> Int? {
+        guard point.x >= 0, point.y >= 0, point.x < tile * 8, point.y < tile * 8 else { return nil }
+        return index(row: Int(point.y / tile), column: Int(point.x / tile))
+    }
+
+    private func squareView(row: Int, column: Int, size: CGFloat) -> some View {
+        let square = index(row: row, column: column)
+        let piece = ChessPiece(game.squares[square])
+        let coordinate = ChessMove.name(of: square)
+        let light = (row + column) % 2 == 0
+        let base = light ? palette.light : palette.dark
+        let label = light ? palette.dark.opacity(0.95) : palette.light
+        let selected = game.selectedSquare == square
+        let target = game.destinations.contains(square)
+        let last = game.lastMove?.source == square || game.lastMove?.destination == square
+        let hint = game.hint?.source == square || game.hint?.destination == square
+        let checked = game.inCheck && piece?.type == 1 && piece?.white == game.whiteToMove
+        return Button { game.tap(square) } label: {
+            ZStack {
+                base
+                if last { accent.opacity(0.34) }
+                if checked { Color(red: 0.83, green: 0.29, blue: 0.22).opacity(0.76) }
+                if selected { accent.opacity(0.78) }
+                if let piece { glyph(piece, size: size) }
+                if target {
+                    if piece == nil {
+                        Circle().fill(.black.opacity(0.27)).frame(width: size * 0.23)
+                    } else {
+                        Circle().strokeBorder(.black.opacity(0.32), lineWidth: size * 0.075).padding(size * 0.04)
+                    }
+                }
+                if hint {
+                    RoundedRectangle(cornerRadius: 3)
+                        .strokeBorder(Color(red: 1, green: 0.81, blue: 0.37), lineWidth: 3)
+                        .padding(3)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                if coordinates && column == 0 {
+                    Text(String(coordinate.suffix(1))).padding(2).foregroundStyle(label)
+                        .font(.system(size: max(8, size * 0.16), weight: .bold, design: .monospaced))
+                        .accessibilityHidden(true)
+                }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if coordinates && row == 7 {
+                    Text(String(coordinate.prefix(1))).padding(2).foregroundStyle(label)
+                        .font(.system(size: max(8, size * 0.16), weight: .bold, design: .monospaced))
+                        .accessibilityHidden(true)
+                }
+            }
+            .frame(width: size, height: size)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(piece.map { "\(coordinate), \($0.white ? "White" : "Black") \($0.name)" } ?? "\(coordinate), empty")
+        .accessibilityValue(selected ? "Selected" : target ? "Legal destination" : hint ? "Suggested move" : "")
+        .accessibilityIdentifier("square-\(coordinate)")
+    }
+
+    private func glyph(_ piece: ChessPiece, size: CGFloat) -> some View {
+        Text(piece.glyph)
+            .font(.system(size: size * 0.79))
+            .foregroundStyle(piece.white ? Color(red: 1, green: 0.98, blue: 0.88) : Color(red: 0.12, green: 0.18, blue: 0.14))
+            .shadow(color: piece.white ? .black.opacity(0.86) : .black.opacity(0.25), radius: piece.white ? 0.9 : 0.5, y: 1.2)
+            .accessibilityHidden(true)
+    }
+}
+
+struct MoveHistory: View {
+    let labels: [String]
+
+    var body: some View {
+        if labels.isEmpty {
+            VStack(spacing: 7) {
+                Image(systemName: "list.number").font(.title2)
+                Text("No moves yet").font(.subheadline)
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(20)
+        } else {
+            ScrollViewReader { scroll in
+                ScrollView {
+                    LazyVStack(spacing: 2) {
+                        HStack {
+                            Text("#").frame(width: 24, alignment: .leading)
+                            Text("White").frame(maxWidth: .infinity, alignment: .leading)
+                            Text("Black").frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        ForEach(0..<((labels.count + 1) / 2), id: \.self) { row in
+                            HStack {
+                                Text("\(row + 1)").frame(width: 24, alignment: .leading).foregroundStyle(.secondary)
+                                Text(labels[row * 2]).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(row * 2 + 1 < labels.count ? labels[row * 2 + 1] : "")
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .font(.system(.subheadline, design: .monospaced))
+                            .padding(.horizontal, 12).padding(.vertical, 8)
+                            .background(row % 2 == 0 ? .white.opacity(0.035) : .clear,
+                                        in: RoundedRectangle(cornerRadius: 8))
+                            .id(row)
+                        }
+                    }
+                    .padding(7)
+                }
+                .onAppear { scroll.scrollTo((labels.count - 1) / 2, anchor: .bottom) }
+                .onChange(of: labels.count) { _, count in scroll.scrollTo((count - 1) / 2, anchor: .bottom) }
+            }
+        }
+    }
+}
+
+struct NewGameSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State var variant: ChessVariant
+    @State var players: ChessPlayers
+    @State var level: ChessLevel
+    let start: (ChessVariant, ChessPlayers, ChessLevel) -> Void
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Picker("Variant", selection: $variant) {
+                    ForEach(ChessVariant.allCases) { Text($0.title).tag($0) }
+                }
+                .accessibilityIdentifier("new-variant")
+                Picker("Players", selection: $players) {
+                    ForEach(ChessPlayers.allCases) { Text($0.title).tag($0) }
+                }
+                .accessibilityIdentifier("new-players")
+                if players != .twoPlayers {
+                    Picker("Computer level", selection: $level) {
+                        ForEach(ChessLevel.allCases) { Text($0.title).tag($0) }
+                    }
+                }
+            }
+            .navigationTitle("New Game")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Start") {
+                        start(variant, players, level)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .accessibilityIdentifier("start-new-game")
+                }
+            }
+        }
+    }
+}

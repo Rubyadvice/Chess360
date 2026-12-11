@@ -146,8 +146,7 @@ void SpeakStringWhenReady(NSSpeechSynthesizer * synth, NSString * text)
 {
 	fVariant	=   variant;
 	fLastSide	=	
-		([[fController board] numMoves] & 1) 
-		? kWhiteSide : kBlackSide;
+        [[fController board] whiteToMove] ? kBlackSide : kWhiteSide;
 
     [self removeChessObservers];
     NSNotificationCenter * notificationCenter = [NSNotificationCenter defaultCenter];

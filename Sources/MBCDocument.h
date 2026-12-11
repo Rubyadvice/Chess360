@@ -97,8 +97,6 @@
 
 @end
 
-void MBCAbort(NSString * message, MBCDocument * doc);
-
 // Local Variables:
 // mode:ObjC
 // End:

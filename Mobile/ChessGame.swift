@@ -1,0 +1,402 @@
+import AVFoundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+enum ChessVariant: Int, CaseIterable, Identifiable {
+    case standard, crazyhouse, suicide, losers
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .standard: "Standard"
+        case .crazyhouse: "Crazyhouse"
+        case .suicide: "Suicide"
+        case .losers: "Losers"
+        }
+    }
+}
+
+enum ChessPlayers: Int, CaseIterable, Identifiable {
+    case twoPlayers, computerBlack, computerWhite, twoComputers
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .twoPlayers: "Two players"
+        case .computerBlack: "Play as White"
+        case .computerWhite: "Play as Black"
+        case .twoComputers: "Watch the computer"
+        }
+    }
+    var whiteHuman: Bool { self == .twoPlayers || self == .computerBlack }
+    var blackHuman: Bool { self == .twoPlayers || self == .computerWhite }
+}
+
+enum ChessLevel: Int, CaseIterable, Identifiable {
+    case casual, club, advanced
+    var id: Int { rawValue }
+    var title: String {
+        switch self {
+        case .casual: "Casual"
+        case .club: "Club"
+        case .advanced: "Advanced"
+        }
+    }
+}
+
+struct ChessPiece: Equatable {
+    let code: UInt8
+    var type: UInt8 { code & 7 }
+    var white: Bool { code & 8 == 0 }
+    var name: String { ["", "King", "Queen", "Bishop", "Knight", "Rook", "Pawn"][Int(type)] }
+    var glyph: String { ["", "♚", "♛", "♝", "♞", "♜", "♟"][Int(type)] + "\u{FE0E}" }
+    var letter: String {
+        let letter = ["", "K", "Q", "B", "N", "R", "P"][Int(type)]
+        return white ? letter : letter.lowercased()
+    }
+
+    init?(_ code: UInt8) {
+        guard (1...6).contains(code & 7) else { return nil }
+        self.code = code
+    }
+
+    static func promotion(_ letter: UInt8, white: Bool) -> ChessPiece? {
+        let types: [UInt8: UInt8] = [107: 1, 113: 2, 98: 3, 110: 4, 114: 5]
+        guard let type = types[letter | 32] else { return nil }
+        return ChessPiece(type | (white ? 0 : 8))
+    }
+}
+
+struct ChessMove: Equatable, Identifiable {
+    let notation: String
+    let source: Int?
+    let destination: Int
+    let dropLetter: UInt8?
+    let promotion: UInt8?
+    var id: String { notation }
+
+    init?(_ notation: String) {
+        let bytes = Array(notation.utf8)
+        guard (4...5).contains(bytes.count), let destination = Self.square(bytes[2], bytes[3]) else { return nil }
+        self.notation = notation
+        self.destination = destination
+        self.promotion = bytes.count == 5 ? bytes[4] : nil
+        if bytes[1] == 64 {
+            source = nil
+            dropLetter = bytes[0]
+        } else {
+            guard let origin = Self.square(bytes[0], bytes[1]) else { return nil }
+            source = origin
+            dropLetter = nil
+        }
+    }
+
+    static func square(_ file: UInt8, _ rank: UInt8) -> Int? {
+        guard (97...104).contains(file), (49...56).contains(rank) else { return nil }
+        return Int(file - 97) + 8 * Int(rank - 49)
+    }
+
+    static func name(of square: Int) -> String {
+        "\(Array("abcdefgh")[square % 8])\(square / 8 + 1)"
+    }
+}
+
+struct ChessTransfer: FileDocument {
+    static let gameType = UTType(importedAs: "com.apple.chess.game", conformingTo: .data)
+    static let pgnType = UTType(importedAs: "com.apple.chess.pgn", conformingTo: .plainText)
+    static var readableContentTypes: [UTType] { [gameType, pgnType] }
+    var data: Data
+
+    init(data: Data) { self.data = data }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let data = configuration.file.regularFileContents else { throw CocoaError(.fileReadCorruptFile) }
+        self.data = data
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+@MainActor
+final class ChessGame: ObservableObject {
+    @Published private(set) var squares = Array(repeating: UInt8(0), count: 64)
+    @Published private(set) var reserves = Array(repeating: UInt8(0), count: 16)
+    @Published private(set) var labels = [String]()
+    @Published private(set) var whiteToMove = true
+    @Published private(set) var inCheck = false
+    @Published private(set) var result = "*"
+    @Published private(set) var lastMove: ChessMove?
+    @Published private(set) var hint: ChessMove?
+    @Published private(set) var selectedSquare: Int?
+    @Published private(set) var selectedReserve: ChessPiece?
+    @Published private(set) var promotions = [ChessMove]()
+    @Published private(set) var thinking = false
+    @Published private(set) var requestingHint = false
+    @Published private(set) var computerPaused = false
+    @Published private(set) var variant: ChessVariant = .standard
+    @Published private(set) var players: ChessPlayers = .computerBlack
+    @Published private(set) var level: ChessLevel = .club
+
+    private let defaults = UserDefaults.standard
+    private let synthesizer = AVSpeechSynthesizer()
+    private let savedGameKey = "ChessMobile.currentGame"
+    private let savedLevelKey = "ChessMobile.level"
+    private var legal = [ChessMove]()
+    private var core = MobileChessCore(variant: ChessVariant.standard.rawValue)
+    private var searchTask: Task<Void, Never>?
+
+    init() {
+        if let data = defaults.data(forKey: savedGameKey), core.loadGameData(data) {
+            variant = ChessVariant(rawValue: core.variant) ?? .standard
+            players = Self.players(in: data)
+            computerPaused = players == .twoComputers
+        }
+        if let value = defaults.object(forKey: savedLevelKey) as? Int {
+            level = ChessLevel(rawValue: value) ?? .club
+        }
+        refresh()
+    }
+
+    var gameOver: Bool { result != "*" }
+    var isHumanTurn: Bool { whiteToMove ? players.whiteHuman : players.blackHuman }
+    var canUndo: Bool { !labels.isEmpty }
+    var canHint: Bool { !gameOver && !thinking && !requestingHint && isHumanTurn && !legal.isEmpty }
+    var destinations: Set<Int> {
+        if let selectedSquare {
+            return Set(legal.filter { $0.source == selectedSquare }.map(\.destination))
+        }
+        if let selectedReserve, let letter = selectedReserve.letter.utf8.first {
+            return Set(legal.filter { $0.dropLetter == letter }.map(\.destination))
+        }
+        return []
+    }
+
+    var status: String {
+        switch result {
+        case "1-0": "White wins"
+        case "0-1": "Black wins"
+        case "1/2-1/2": "Draw"
+        default:
+            if thinking { "Computer is thinking" }
+            else if computerPaused && !isHumanTurn { "Computer paused" }
+            else if inCheck { whiteToMove ? "White in check" : "Black in check" }
+            else { whiteToMove ? "White to move" : "Black to move" }
+        }
+    }
+
+    func activate() { scheduleComputerIfNeeded() }
+
+    func suspend() { cancelSearch() }
+
+    func newGame(variant: ChessVariant, players: ChessPlayers, level: ChessLevel) {
+        cancelSearch()
+        core = MobileChessCore(variant: variant.rawValue)
+        self.variant = variant
+        self.players = players
+        self.level = level
+        computerPaused = false
+        clearSelection()
+        refresh()
+        persist()
+        scheduleComputerIfNeeded()
+    }
+
+    func open(_ data: Data) throws {
+        let loaded = MobileChessCore(variant: 0)
+        guard loaded.loadGameData(data) else { throw CocoaError(.fileReadCorruptFile) }
+        cancelSearch()
+        core = loaded
+        variant = ChessVariant(rawValue: core.variant) ?? .standard
+        players = Self.players(in: data)
+        computerPaused = players == .twoComputers
+        clearSelection()
+        refresh()
+        persist()
+        scheduleComputerIfNeeded()
+    }
+
+    func data(as type: UTType) -> Data? {
+        if type == ChessTransfer.pgnType {
+            return core.pgnData(withWhiteHuman: players.whiteHuman, blackHuman: players.blackHuman)
+        }
+        return core.gameData(withWhiteHuman: players.whiteHuman, blackHuman: players.blackHuman)
+    }
+
+    func tap(_ square: Int) {
+        guard canInteract else { return }
+        hint = nil
+        if let selectedSquare, selectedSquare == square {
+            clearSelection()
+        } else if chooseDestination(square) {
+            return
+        } else if let piece = ChessPiece(squares[square]), piece.white == whiteToMove {
+            selectedSquare = square
+            selectedReserve = nil
+        } else {
+            clearSelection()
+        }
+    }
+
+    func drag(from source: Int, to destination: Int) {
+        guard canInteract, source != destination, ChessPiece(squares[source])?.white == whiteToMove else { return }
+        selectedSquare = source
+        selectedReserve = nil
+        hint = nil
+        _ = chooseDestination(destination)
+    }
+
+    func chooseReserve(_ piece: ChessPiece) {
+        guard canInteract, piece.white == whiteToMove, reserves[Int(piece.code)] > 0 else { return }
+        hint = nil
+        selectedSquare = nil
+        selectedReserve = selectedReserve == piece ? nil : piece
+    }
+
+    func promote(_ move: ChessMove) { apply(move) }
+
+    func cancelPromotion() { promotions = [] }
+
+    func undo() {
+        guard canUndo else { return }
+        cancelSearch()
+        if players == .twoComputers { computerPaused = true }
+        var count = 1
+        if players != .twoPlayers && players != .twoComputers {
+            if isHumanTurn && core.moveCount > 1 { count = 2 }
+            if core.moveCount == 1 && isHumanTurn { computerPaused = true }
+        }
+        guard core.undo(count) else { return }
+        clearSelection()
+        refresh()
+        persist()
+        scheduleComputerIfNeeded()
+    }
+
+    func toggleComputer() {
+        computerPaused.toggle()
+        if computerPaused { cancelSearch() } else { scheduleComputerIfNeeded() }
+    }
+
+    func resign() {
+        guard isHumanTurn else { return }
+        finish(whiteToMove ? "0-1" : "1-0")
+    }
+
+    func agreeDraw() {
+        guard players == .twoPlayers else { return }
+        finish("1/2-1/2")
+    }
+
+    private func finish(_ result: String) {
+        guard core.finish(withResult: result) else { return }
+        cancelSearch()
+        clearSelection()
+        refresh()
+        persist()
+    }
+
+    func requestHint() {
+        guard canHint else { return }
+        search(forHint: true)
+    }
+
+    private var canInteract: Bool { !gameOver && isHumanTurn && !thinking && promotions.isEmpty }
+
+    private func chooseDestination(_ square: Int) -> Bool {
+        let matches: [ChessMove]
+        if let selectedSquare {
+            matches = legal.filter { $0.source == selectedSquare && $0.destination == square }
+        } else if let selectedReserve, let letter = selectedReserve.letter.utf8.first {
+            matches = legal.filter { $0.dropLetter == letter && $0.destination == square }
+        } else {
+            return false
+        }
+        guard let move = matches.first else { return false }
+        if matches.count > 1 { promotions = matches } else { apply(move) }
+        return true
+    }
+
+    private func apply(_ move: ChessMove) {
+        cancelSearch()
+        guard core.play(move.notation) else { return }
+        clearSelection()
+        refresh()
+        persist()
+        if defaults.bool(forKey: "ChessMobile.speak") {
+            let spoken = ChessMove.name(of: move.destination)
+            let phrase = "\(whiteToMove ? "Black" : "White") to \(spoken)\(inCheck ? ", check" : "")"
+            synthesizer.speak(AVSpeechUtterance(string: phrase))
+        }
+        scheduleComputerIfNeeded()
+    }
+
+    private func clearSelection() {
+        selectedSquare = nil
+        selectedReserve = nil
+        promotions = []
+        hint = nil
+    }
+
+    private func refresh() {
+        squares = Array(core.squares)
+        reserves = Array(core.reserves)
+        labels = core.moveLabels
+        legal = core.legalMoves.compactMap(ChessMove.init)
+        whiteToMove = core.whiteToMove
+        inCheck = core.inCheck
+        result = core.result
+        lastMove = core.lastMove.flatMap(ChessMove.init)
+    }
+
+    private func persist() {
+        if let data = data(as: ChessTransfer.gameType) { defaults.set(data, forKey: savedGameKey) }
+        defaults.set(level.rawValue, forKey: savedLevelKey)
+    }
+
+    private func cancelSearch() {
+        searchTask?.cancel()
+        searchTask = nil
+        thinking = false
+        requestingHint = false
+    }
+
+    private func scheduleComputerIfNeeded() {
+        guard !gameOver, !isHumanTurn, !computerPaused, searchTask == nil else { return }
+        search(forHint: false)
+    }
+
+    private func search(forHint: Bool) {
+        guard let snapshot = data(as: ChessTransfer.gameType) else { return }
+        let difficulty = forHint ? max(level.rawValue, 1) : level.rawValue
+        if forHint { requestingHint = true } else { thinking = true }
+        searchTask = Task { [weak self] in
+            if !forHint {
+                try? await Task.sleep(for: .milliseconds(240))
+                guard !Task.isCancelled else { return }
+            }
+            let notation = await Task.detached(priority: .userInitiated) {
+                let worker = MobileChessCore(variant: 0)
+                guard worker.loadGameData(snapshot) else { return nil as String? }
+                return worker.bestMove(atLevel: difficulty)
+            }.value
+            guard !Task.isCancelled, let self else { return }
+            self.searchTask = nil
+            self.thinking = false
+            self.requestingHint = false
+            if let move = notation.flatMap(ChessMove.init) {
+                if forHint { self.hint = move } else { self.apply(move) }
+            }
+        }
+    }
+
+    private static func players(in data: Data) -> ChessPlayers {
+        guard let game = (try? PropertyListSerialization.propertyList(from: data, format: nil)) as? [String: Any]
+        else { return .twoPlayers }
+        switch (game["WhiteType"] as? String == "program", game["BlackType"] as? String == "program") {
+        case (false, false): return .twoPlayers
+        case (false, true): return .computerBlack
+        case (true, false): return .computerWhite
+        case (true, true): return .twoComputers
+        }
+    }
+}

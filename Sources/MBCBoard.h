@@ -44,8 +44,13 @@
 */
 
 #import "MBCBoardEnums.h"
+#import <TargetConditionals.h>
+#if TARGET_OS_OSX
 #import <OpenGL/gl.h>
 #import <Cocoa/Cocoa.h>
+#else
+#import <Foundation/Foundation.h>
+#endif
 #import <stdio.h>
 
 extern NSString *   gVariantName[];
@@ -53,6 +58,17 @@ extern const char   gVariantChar[];
 
 extern const MBCSide gHumanSide[];
 extern const MBCSide gEngineSide[];
+
+//
+// MBCPieces - The full position representation
+//
+struct MBCPieces {
+	MBCPiece		fBoard[64];
+	char			fInHand[16];
+	MBCSquare		fEnPassant;	// Current en passant square, if any
+
+    bool            NoPieces(MBCPieceCode color);
+};
 
 //
 // MBCMove - A move
@@ -70,6 +86,8 @@ extern const MBCSide gEngineSide[];
     BOOL			fEnPassant;		// En passant, set by [board makeMove]
     BOOL           fCheck;        // Check, set by [board makeMove]
     BOOL           fCheckMate;    // Checkmate, set asynchronously
+    MBCPieces      fPositionBeforeMove;
+    int            fClockBeforeMove;
     BOOL 			fAnimate;		// Animate on board
 }
 
@@ -94,17 +112,6 @@ extern const MBCSide gEngineSide[];
 @end
 
 //
-// MBCPieces - The full position representation
-//
-struct MBCPieces {
-	MBCPiece		fBoard[64];
-	char			fInHand[16];
-	MBCSquare		fEnPassant;	// Current en passant square, if any
-    
-    bool            NoPieces(MBCPieceCode color);
-};
-
-//
 // MBCBoard - The game board
 //
 @interface MBCBoard : NSObject
@@ -117,6 +124,9 @@ struct MBCPieces {
 	MBCPiece			fPromotion[2];
     NSMutableArray *    fObservers;
     id                  fDocument;
+    NSString *          fInitialFen;
+    NSString *          fInitialHolding;
+    NSUInteger          fInitialPly;
 }
 
 - (void)        removeChessObservers;
@@ -136,8 +146,14 @@ struct MBCPieces {
 - (NSString *)	fen;							// Position in FEN notation
 - (NSString *)	holding;                        // Pieces held
 - (NSString *) 	moves;							// Moves in engine format
-- (void)        setFen:(NSString *)fen holding:(NSString *)holding 
-				moves:(NSString *)moves;
+- (BOOL)        setFen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves;
+- (BOOL)        setFen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves
+            initialFen:(NSString *)initialFen initialHolding:(NSString *)initialHolding;
+- (NSArray<NSString *> *)legalEngineMoves;
+- (BOOL)        playEngineMove:(NSString *)notation;
+- (BOOL)        whiteToMove;
+- (NSString *) initialFen;
+- (NSString *) initialHolding;
 - (BOOL)		saveMovesTo:(FILE *)f;
 - (BOOL) 		canPromote:(MBCSide)side;
 - (BOOL)	    canUndo;

@@ -407,42 +407,39 @@ using std::max;
 	fTakeback = false;
 }
 
-- (void) setGame:(MBCVariant)variant fen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves
+static BOOL FENBlackToMove(NSString *fen)
 {
-	[self initGame:variant];
+    NSArray *fields = [fen componentsSeparatedByString:@" "];
+    return fields.count > 1 && [fields[1] isEqualToString:@"b"];
+}
 
-	fSetPosition	= true;
-	[fLastMove release];
-	fLastMove		= nil;
-    fLastSide       = kWhiteSide;
+- (void)setGame:(MBCVariant)variant fen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves
+{
+    [self setGame:variant fen:fen holding:holding moves:moves initialFen:nil initialHolding:nil];
+}
 
-	const char * s = [fen UTF8String];
-    if (s) {
-        while (isspace(*s))
-            ++s;
-        while (!isspace(*s))
-            ++s;
-        while (isspace(*s))
-            ++s;
-        if (*s == 'w') {
-            fLastSide = kBlackSide;
-        }
+- (void)setGame:(MBCVariant)variant fen:(NSString *)fen holding:(NSString *)holding moves:(NSString *)moves
+     initialFen:(NSString *)initialFen initialHolding:(NSString *)initialHolding
+{
+    [self initGame:variant];
+    fSetPosition = true;
+    [fLastMove release];
+    fLastMove = nil;
+
+    fLastSide = FENBlackToMove(fen) ? kWhiteSide : kBlackSide;
+
+    [self writeToEngine:@"force\n"];
+    NSString *setup = initialFen.length ? initialFen : (moves.length ? nil : fen);
+    NSString *reserves = initialFen.length ? initialHolding : holding;
+    if (setup.length) {
+        if (FENBlackToMove(setup))
+            [self writeToEngine:@"black\n"];
+        [self writeToEngine:[NSString stringWithFormat:@"setboard %@\n", setup]];
+        if (variant == kVarCrazyhouse && reserves.length)
+            [self writeToEngine:[NSString stringWithFormat:@"holding %@\n", reserves]];
     }
-	if (moves.length > 0) {
-		[self writeToEngine:@"force\n"];		
-		[self writeToEngine:moves];
-	}
-    else if (s) {
-		if (*s == 'b')
-			[self writeToEngine:@"black\n"];
-	
-		[self writeToEngine:
-				  [NSString stringWithFormat:@"setboard %@\n", fen]];
-	
-		if (variant == kVarCrazyhouse)
-			[self writeToEngine:
-					  [NSString stringWithFormat:@"holding %@\n", holding]];
-	}
+    if (moves.length)
+        [self writeToEngine:moves];
 }
 
 - (void) removeChessObservers

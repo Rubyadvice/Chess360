@@ -44,6 +44,7 @@
 */
 
 #import "MBCDocument.h"
+#include <errno.h>
 #import "MBCController.h"
 #import "MBCPlayer.h"
 #import "MBCEngine.h"
@@ -62,6 +63,41 @@ NSString * const sProperties[] = {
     NULL
 };
 
+
+static BOOL SavedGameFieldsAreValid(NSDictionary *game)
+{
+    if (![game isKindOfClass:[NSDictionary class]])
+        return NO;
+
+    for (NSString *key in @[@"MatchID", @"Variant", @"WhiteType", @"BlackType",
+                            @"White", @"Black", @"Event", @"City", @"Country",
+                            @"StartDate", @"StartTime", @"Result", @"Position",
+                            @"Holding", @"Moves", @"InitialPosition", @"InitialHolding",
+                            @"WhitePlayerID", @"BlackPlayerID", @"Request", @"Response",
+                            kMBCBoardStyle, kMBCPieceStyle, kMBCDefaultVoice, kMBCAlternateVoice]) {
+        id value = [game objectForKey:key];
+        if (value && ![value isKindOfClass:[NSString class]])
+            return NO;
+    }
+    for (NSString *key in @[kMBCSpeakMoves, kMBCSpeakHumanMoves, kMBCSearchTime,
+                            kMBCMinSearchTime, kMBCBoardAngle, kMBCBoardSpin,
+                            kMBCShowGameLog, kMBCShowEdgeNotation]) {
+        id value = [game objectForKey:key];
+        if (value && ![value isKindOfClass:[NSNumber class]] &&
+            ![value isKindOfClass:[NSString class]])
+            return NO;
+    }
+    if ([game objectForKey:@"MatchID"] && ![[game objectForKey:@"MatchID"] length])
+        return NO;
+    for (NSString *key in @[@"WhiteProperties", @"BlackProperties"]) {
+        NSDictionary *local = [game objectForKey:key];
+        if (local && (![local isKindOfClass:[NSDictionary class]] ||
+                      [local objectForKey:@"WhiteProperties"] || [local objectForKey:@"BlackProperties"] ||
+                      !SavedGameFieldsAreValid(local)))
+            return NO;
+    }
+    return YES;
+}
 
 static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
 {
@@ -181,7 +217,11 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
 + (BOOL)processNewMatch:(GKTurnBasedMatch *)match variant:(MBCVariant)variant side:(MBCSideCode)side document:(MBCDocument *)doc
 {
     NSPropertyListFormat    format;
-    NSMutableDictionary *   gameData        = !match.matchData ? nil : [NSPropertyListSerialization propertyListWithData:match.matchData options:0 format:&format error:nil];
+    id storedData = match.matchData.length ?
+        [NSPropertyListSerialization propertyListWithData:match.matchData options:0 format:&format error:nil] : nil;
+    if (match.matchData.length && !SavedGameFieldsAreValid(storedData))
+        return NO;
+    NSMutableDictionary *gameData = [[storedData mutableCopy] autorelease];
     MBCController *         controller      = (MBCController *)[NSApp delegate];
     NSString *              localPlayerID   = controller.localPlayer.playerID;
     if (!gameData) {
@@ -229,6 +269,8 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
     
     if (createDoc) {
         doc = [[MBCDocument alloc] initWithMatch:match game:gameData];
+        if (!doc)
+            return NO;
         [doc makeWindowControllers];
         [doc showWindows];
         [doc autorelease];
@@ -448,7 +490,10 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
         [self setDisallowSubstitutes:YES];
         [self setInvitees:nil];
         [self setMatch:gkMatch];
-        [self loadGame:gameData];
+        if (![self loadGame:gameData]) {
+            [self release];
+            return nil;
+        }
         localWhite = [[(MBCController *)[NSApp delegate] localPlayer].playerID isEqual:[properties objectForKey:@"WhitePlayerID"]];
         NSDictionary * localProps = [properties objectForKey:(localWhite ? @"WhiteProperties" : @"BlackProperties")];
         if (localProps)
@@ -541,53 +586,68 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
     return nil;
 }
 
-- (BOOL) loadGame:(NSDictionary *)dict
+- (BOOL)loadGame:(NSDictionary *)dict
 {
+    if (!SavedGameFieldsAreValid(dict))
+        return NO;
+
+    NSString *variantName = [dict objectForKey:@"Variant"];
+    MBCVariant loadedVariant = kVarNormal;
+    while (gVariantName[loadedVariant] && ![variantName isEqual:gVariantName[loadedVariant]])
+        loadedVariant = static_cast<MBCVariant>(loadedVariant + 1);
+    if (!gVariantName[loadedVariant])
+        loadedVariant = kVarNormal;
+
+    NSString *fen = [dict objectForKey:@"Position"];
+    NSString *moves = [dict objectForKey:@"Moves"];
+    NSMutableDictionary *loadedProperties = [dict mutableCopy];
+    if (fen.length || moves.length || [dict objectForKey:@"InitialPosition"] ||
+        [[dict objectForKey:@"Holding"] length] || [dict objectForKey:@"InitialHolding"]) {
+        MBCBoard *position = [[MBCBoard alloc] init];
+        [position startGame:loadedVariant];
+        BOOL valid = [position setFen:fen holding:[dict objectForKey:@"Holding"] moves:moves
+                             initialFen:[dict objectForKey:@"InitialPosition"]
+                         initialHolding:[dict objectForKey:@"InitialHolding"]];
+        if (valid) {
+            [loadedProperties setObject:[position fen] forKey:@"Position"];
+            [loadedProperties setObject:[position holding] forKey:@"Holding"];
+            [loadedProperties setObject:[position moves] forKey:@"Moves"];
+            if (position.initialFen) {
+                [loadedProperties setObject:position.initialFen forKey:@"InitialPosition"];
+                [loadedProperties setObject:position.initialHolding forKey:@"InitialHolding"];
+            }
+        }
+        [position release];
+        if (!valid) {
+            [loadedProperties release];
+            return NO;
+        }
+    } else {
+        [loadedProperties setObject:@"" forKey:@"Moves"];
+    }
+
     [self setEphemeral:NO];
-    
-	NSString * v = [dict objectForKey:@"Variant"];
-    NSString * moves = [dict objectForKey:@"Moves"];
-    if (!moves) {
-        [dict setValue:@"" forKey:@"Moves"];
-    }
-	
-	for (variant = kVarNormal; gVariantName[variant] && ![v isEqual:gVariantName[variant]]; )
-		variant = static_cast<MBCVariant>(variant+1);
-	if (!gVariantName[variant])
-		variant = kVarNormal;
-	
-    NSString * whiteType = [dict objectForKey:@"WhiteType"];
-    NSString * blackType = [dict objectForKey:@"BlackType"];
-    
-    if ([whiteType isEqual:kMBCHumanPlayer])
-        if ([blackType isEqual:kMBCHumanPlayer])
-            players = kHumanVsHuman;
-        else
-            players = kHumanVsComputer;
-    else if ([blackType isEqual:kMBCHumanPlayer])
-        players = kComputerVsHuman;
+    variant = loadedVariant;
+    BOOL whiteHuman = [[dict objectForKey:@"WhiteType"] isEqual:kMBCHumanPlayer];
+    BOOL blackHuman = [[dict objectForKey:@"BlackType"] isEqual:kMBCHumanPlayer];
+    if (whiteHuman)
+        players = blackHuman ? kHumanVsHuman : kHumanVsComputer;
     else
-        players = kComputerVsComputer;
-    
-    if (properties) {
-        [properties release];
-    }
-    properties = [dict mutableCopy];
-    NSUserDefaults * defaults = [NSUserDefaults standardUserDefaults];
+        players = blackHuman ? kComputerVsHuman : kComputerVsComputer;
+
+    [properties release];
+    properties = loadedProperties;
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
     for (int i = 0; sProperties[i]; ++i)
-        if (![properties valueForKey:sProperties[i]])
-            [properties setValue:[defaults objectForKey:sProperties[i]]
-                          forKey:sProperties[i]];
+        if (![properties objectForKey:sProperties[i]])
+            [properties setValue:[defaults objectForKey:sProperties[i]] forKey:sProperties[i]];
 
     NSWindowController *windowController = [[self windowControllers] firstObject];
-    if (!windowController.windowLoaded) {
-        // windowDidLoad adds subscription for notifications
+    if (!windowController.windowLoaded)
         _haveQueuedLoadGameDict = YES;
-    } else {
-        [self postLoadGameNotificationsWithDict:dict];
-    }
-    
-	return YES;
+    else
+        [self postLoadGameNotificationsWithDict:properties];
+    return YES;
 }
 
 - (void)postQueuedLoadGameNotificationIfNeeded {
@@ -616,29 +676,27 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
 
 - (BOOL)readFromData:(NSData *)docData ofType:(NSString *)docType error:(NSError **)outError
 {
-	NSPropertyListFormat	format;
-	NSDictionary *			gameData = 
-		[NSPropertyListSerialization propertyListWithData:docData options:0 format:&format error:outError];
-    if (gameData == nil) {
-        if (outError) {
-            *outError = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:nil];
+    NSDictionary *gameData = [NSPropertyListSerialization propertyListWithData:docData
+                                                                       options:0 format:nil error:nil];
+    if (SavedGameFieldsAreValid(gameData)) {
+        if (NSString *matchID = [gameData objectForKey:@"MatchID"]) {
+            MBCController *appDelegate = (MBCController *)[[NSApplication sharedApplication] delegate];
+            [appDelegate loadMatch:matchID];
+            if (outError)
+                *outError = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadUnknownError userInfo:nil];
+            return NO;
         }
-        return NO;
+        if (([[gameData objectForKey:@"Position"] length] ||
+             [[gameData objectForKey:@"Moves"] length] ||
+             [[gameData objectForKey:@"InitialPosition"] length]) &&
+            [self loadGame:gameData]) {
+            [self updateChangeCount:NSChangeCleared];
+            return YES;
+        }
     }
-    if (NSString * matchID = [gameData objectForKey:@"MatchID"]) {
-        
-        MBCController *appDelegate = (MBCController *)[[NSApplication sharedApplication] delegate];
-        [appDelegate loadMatch:matchID];
-        if (outError)
-            *outError = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadUnknownError userInfo:nil];
-        
-        return NO;
-    }
-    
-	[self loadGame:gameData];
-    [self updateChangeCount:NSChangeCleared];
-
-	return YES;
+    if (outError)
+        *outError = [NSError errorWithDomain:NSCocoaErrorDomain code:NSFileReadCorruptFileError userInfo:nil];
+    return NO;
 }
 
 - (NSArray *)writableTypesForSaveOperation:(NSSaveOperationType)saveOperation
@@ -705,6 +763,15 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
 	*lastName	= [NSString stringWithUTF8String:last];
 }
 
+static NSString *PGNTag(NSString *value, NSString *fallback)
+{
+    NSString *text = value.length ? value : fallback;
+    text = [[text componentsSeparatedByCharactersInSet:[NSCharacterSet controlCharacterSet]]
+            componentsJoinedByString:@" "];
+    text = [text stringByReplacingOccurrencesOfString:@"\\" withString:@"\\\\"];
+    return [text stringByReplacingOccurrencesOfString:@"\"" withString:@"\\\""];
+}
+
 - (NSString *)pgnHeader
 {
 	NSString * 		wf;
@@ -756,71 +823,82 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
      "[Black \"%@\"]\n"
      "[Result \"%@\"]\n"
      "[Time \"%@\"]\n"];
-	return [NSString stringWithFormat:format,
-            [properties objectForKey:@"Event"],
-            [properties objectForKey:@"City"],
-            [properties objectForKey:@"Country"],
-            [properties objectForKey:@"StartDate"], 
-            white, black, 
-            [properties objectForKey:@"Result"], 
-            [properties objectForKey:@"StartTime"]];
+    return [NSString stringWithFormat:format,
+            PGNTag([properties objectForKey:@"Event"], @"?"),
+            PGNTag([properties objectForKey:@"City"], @"?"),
+            PGNTag([properties objectForKey:@"Country"], @"?"),
+            PGNTag([properties objectForKey:@"StartDate"], @"????.??.??"),
+            PGNTag(white, @"?"), PGNTag(black, @"?"),
+            [self pgnResult], PGNTag([properties objectForKey:@"StartTime"], @"??:??:??")];
 }
 
 - (NSString *)pgnResult
 {
-	return [properties objectForKey:@"Result"];
+    NSString *result = [properties objectForKey:@"Result"];
+    return [@[@"1-0", @"0-1", @"1/2-1/2"] containsObject:result ?: @""] ? result : @"*";
 }
 
-- (void) saveMovesToFile:(FILE *)f
+- (BOOL)saveMovesToFile:(FILE *)file
 {
-	NSString *  header = [self pgnHeader];
-	NSData *	encoded = [header dataUsingEncoding:NSISOLatin1StringEncoding
-                            allowLossyConversion:YES];
-	fwrite([encoded bytes], 1, [encoded length], f);
-    
-	//
-	// Add variant tag (nonstandard, but used by xboard & Co.)
-	//
-	if (variant != kVarNormal)
-		fprintf(f, "[Variant \"%s\"]\n", [gVariantName[variant] UTF8String]);
-	//
-	// Mark nonhuman players
-	//
-    MBCSide engineSide = gEngineSide[players];
-    
-	if (SideIncludesWhite(engineSide)) 
-		fprintf(f, "[WhiteType: \"program\"]\n");
-	if (SideIncludesBlack(engineSide)) 
-		fprintf(f, "[BlackType: \"program\"]\n");
-    
-	[board saveMovesTo:f];
-	
-	fputc('\n', f);
-	fputs([[self pgnResult] UTF8String], f);
-	fputc('\n', f);
+    NSData *header = [[self pgnHeader] dataUsingEncoding:NSISOLatin1StringEncoding
+                                   allowLossyConversion:YES];
+    if (!header || fwrite(header.bytes, 1, header.length, file) != header.length)
+        return NO;
+
+    if (variant != kVarNormal)
+        fprintf(file, "[Variant \"%s\"]\n", [gVariantName[variant] UTF8String]);
+    if (board.initialFen)
+        fprintf(file, "[SetUp \"1\"]\n[FEN \"%s\"]\n", board.initialFen.UTF8String);
+
+    MBCSide engine = gEngineSide[players];
+    if (SideIncludesWhite(engine))
+        fputs("[WhiteType \"program\"]\n", file);
+    if (SideIncludesBlack(engine))
+        fputs("[BlackType \"program\"]\n", file);
+
+    if (board && ![board saveMovesTo:file])
+        return NO;
+    fprintf(file, "\n%s\n", [self pgnResult].UTF8String);
+    return !ferror(file);
 }
 
-- (BOOL) saveMovesTo:(NSString *)fileName
+- (BOOL)writePGNToURL:(NSURL *)url error:(NSError **)outError
 {
-	FILE * f = fopen([fileName fileSystemRepresentation], "w");
+    // Finish serialization before touching an existing file at the destination.
+    FILE *file = tmpfile();
+    NSMutableData *serialized = nil;
+    int ioError = file ? 0 : errno;
+    if (file) {
+        errno = 0;
+        if ([self saveMovesToFile:file] && fflush(file) == 0 && fseek(file, 0, SEEK_SET) == 0) {
+            serialized = [NSMutableData data];
+            unsigned char bytes[4096];
+            size_t count;
+            while ((count = fread(bytes, 1, sizeof(bytes), file)) != 0)
+                [serialized appendBytes:bytes length:count];
+            if (ferror(file))
+                ioError = errno ?: EIO;
+        } else {
+            ioError = errno ?: EIO;
+        }
+        if (fclose(file) != 0 && !ioError)
+            ioError = errno ?: EIO;
+    }
 
-    [self saveMovesToFile:f];
-    
-	fclose(f);
-    
-	return YES;
+    if (ioError) {
+        if (outError)
+            *outError = [NSError errorWithDomain:NSPOSIXErrorDomain code:ioError
+                                       userInfo:@{NSURLErrorKey: url}];
+        return NO;
+    }
+    return [serialized writeToURL:url options:NSDataWritingAtomic error:outError];
 }
 
 - (BOOL)writeToURL:(NSURL *)fileURL ofType:(NSString *)docType error:(NSError **)outError
 {
-	BOOL res;
-
-	if ([docType isEqualToString:@"com.apple.chess.pgn"])
-		res = [self saveMovesTo:[fileURL path]];
-	else
-		res = [super writeToURL:fileURL ofType:docType error:outError];
-
-	return res;
+    if ([docType isEqualToString:@"com.apple.chess.pgn"])
+        return [self writePGNToURL:fileURL error:outError];
+    return [super writeToURL:fileURL ofType:docType error:outError];
 }
 
 - (void)setFileURL:(NSURL *)url
@@ -870,6 +948,13 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
       [board moves], @"Moves",
       nil]];
     
+    if (board.initialFen) {
+        [dict setObject:board.initialFen forKey:@"InitialPosition"];
+        [dict setObject:board.initialHolding forKey:@"InitialHolding"];
+    } else {
+        [dict removeObjectForKey:@"InitialPosition"];
+        [dict removeObjectForKey:@"InitialHolding"];
+    }
 	return dict;
 }
 
@@ -1007,14 +1092,6 @@ static void MBCEndTurn(GKTurnBasedMatch *match, NSData * matchData)
 }
 
 @end
-
-void 
-MBCAbort(NSString * message, MBCDocument * doc)
-{
-    fprintf(stderr, "%s in game %p\n", [message UTF8String], doc);
-    abort();
-}
-
 
 // Local Variables:
 // mode:ObjC

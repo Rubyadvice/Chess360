@@ -164,7 +164,9 @@
              NSString *     moves   = [dict objectForKey:@"Moves"];
      
              if (fen.length > 0 || moves.length > 0)
-                 [engine setGame:[document variant] fen:fen holding:holding moves:moves];
+                 [engine setGame:[document variant] fen:fen holding:holding moves:moves
+                      initialFen:[dict objectForKey:@"InitialPosition"]
+                  initialHolding:[dict objectForKey:@"InitialHolding"]];
          }]];
     [fObservers addObject:
         [notificationCenter

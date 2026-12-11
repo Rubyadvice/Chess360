@@ -1,0 +1,339 @@
+#import "MobileChessCore.h"
+
+#import "MBCBoard.h"
+#import "MBCMoveGenerator.h"
+
+static NSString *ReadGameString(NSDictionary *game, NSString *key)
+{
+    id value = game[key];
+    return [value isKindOfClass:[NSString class]] ? value : nil;
+}
+
+static MBCVariant GameVariant(NSInteger variant)
+{
+    return variant >= kVarNormal && variant <= kVarLosers ? MBCVariant(variant) : kVarNormal;
+}
+
+static NSString *MoveLine(MBCMove *move)
+{
+    return [[move engineMove] stringByTrimmingCharactersInSet:[NSCharacterSet newlineCharacterSet]];
+}
+
+static BOOL IsAntichess(MBCVariant variant)
+{
+    return variant == kVarSuicide || variant == kVarLosers;
+}
+
+static NSString *GameResult(MBCBoard *board, MBCVariant variant, NSArray *legalMoves)
+{
+    switch ([board outcome]) {
+    case kCmdWhiteWins: return @"1-0";
+    case kCmdBlackWins: return @"0-1";
+    case kCmdDraw: return @"1/2-1/2";
+    default: break;
+    }
+    if (legalMoves.count)
+        return @"*";
+    if (IsAntichess(variant))
+        return [board whiteToMove] ? @"1-0" : @"0-1";
+    MBCMoveGenerator check(nil, variant, 0);
+    if (check.InCheck([board whiteToMove], *[board curPos]))
+        return [board whiteToMove] ? @"0-1" : @"1-0";
+    return @"1/2-1/2";
+}
+
+static int Evaluate(MBCBoard *board, MBCVariant variant)
+{
+    static const int values[] = {0, 200, 900, 330, 320, 500, 100};
+    const MBCPieces &position = *[board curPos];
+    int score = 0;
+    for (int i = 0; i < kBoardSquares; ++i) {
+        MBCPiece piece = position.fBoard[i];
+        if (!Piece(piece))
+            continue;
+        int centrality = 14 - abs(2 * (i % 8) - 7) - abs(2 * (i / 8) - 7);
+        int value = values[Piece(piece)];
+        if (Piece(piece) != KING)
+            value += centrality * 3;
+        if (Piece(piece) == PAWN)
+            value += (Color(piece) == kWhitePiece ? i / 8 : 7 - i / 8) * 4;
+        score += Color(piece) == kWhitePiece ? value : -value;
+    }
+    if (variant == kVarCrazyhouse) {
+        for (int i = QUEEN; i <= PAWN; ++i)
+            score += values[i] * (position.fInHand[White(MBCPieceCode(i))] -
+                                  position.fInHand[Black(MBCPieceCode(i))]) * 3 / 4;
+    }
+    if (IsAntichess(variant))
+        score = -score;
+    return [board whiteToMove] ? score : -score;
+}
+
+static int MovePriority(MBCBoard *board, NSString *line, MBCVariant variant)
+{
+    const char *text = line.UTF8String;
+    if (text[1] == '@')
+        return 2;
+    MBCSquare square = Square(text[2], text[3] - '0');
+    int priority = [board curContents:square] ? 10 : 0;
+    if (line.length == 5)
+        priority += 8;
+    return IsAntichess(variant) ? -priority : priority;
+}
+
+static NSArray<NSString *> *OrderedMoves(MBCBoard *board, MBCVariant variant, NSArray<NSString *> *moves)
+{
+    return [moves sortedArrayUsingComparator:^NSComparisonResult(NSString *first, NSString *second) {
+        int difference = MovePriority(board, first, variant) - MovePriority(board, second, variant);
+        return difference > 0 ? NSOrderedAscending : difference < 0 ? NSOrderedDescending : NSOrderedSame;
+    }];
+}
+
+static int Search(MBCBoard *board, MBCVariant variant, int depth, int alpha, int beta, int &nodes)
+{
+    if (--nodes <= 0)
+        return Evaluate(board, variant);
+    NSArray *legal = [board legalEngineMoves];
+    NSString *result = GameResult(board, variant, legal);
+    if (![result isEqualToString:@"*"]) {
+        if ([result isEqualToString:@"1/2-1/2"])
+            return 0;
+        BOOL whiteWins = [result isEqualToString:@"1-0"];
+        return whiteWins == [board whiteToMove] ? 50000 + depth : -50000 - depth;
+    }
+    if (!depth)
+        return Evaluate(board, variant);
+
+    for (NSString *line in OrderedMoves(board, variant, legal)) {
+        int score;
+        @autoreleasepool {
+            [board makeMove:[MBCMove moveFromEngineMove:line]];
+            score = -Search(board, variant, depth - 1, -beta, -alpha, nodes);
+            [board undoMoves:1];
+        }
+        if (score > alpha)
+            alpha = score;
+        if (alpha >= beta || nodes <= 0)
+            break;
+    }
+    return alpha;
+}
+
+@implementation MobileChessCore {
+    MBCBoard *_board;
+    MBCVariant _variant;
+    NSArray<NSString *> *_legalMoves;
+    NSString *_savedResult;
+}
+
+- (instancetype)initWithVariant:(NSInteger)variant
+{
+    if ((self = [super init])) {
+        _variant = GameVariant(variant);
+        _board = [[MBCBoard alloc] init];
+        [_board startGame:_variant];
+    }
+    return self;
+}
+
+- (NSInteger)variant { return _variant; }
+- (BOOL)whiteToMove { return [_board whiteToMove]; }
+- (NSInteger)moveCount { return [_board numMoves]; }
+- (NSString *)lastMove { return MoveLine([_board lastMove]); }
+- (NSString *)result { return _savedResult ?: GameResult(_board, _variant, self.legalMoves); }
+
+- (BOOL)inCheck
+{
+    MBCMoveGenerator check(nil, _variant, 0);
+    return check.InCheck(self.whiteToMove, *[_board curPos]);
+}
+
+- (NSData *)squares
+{
+    return [NSData dataWithBytes:[_board curPos]->fBoard length:kBoardSquares];
+}
+
+- (NSData *)reserves
+{
+    return [NSData dataWithBytes:[_board curPos]->fInHand length:16];
+}
+
+- (NSArray<NSString *> *)legalMoves
+{
+    if (!_legalMoves)
+        _legalMoves = [_board legalEngineMoves];
+    return _legalMoves;
+}
+
+- (NSArray<NSString *> *)moveLabels
+{
+    NSMutableArray *labels = [NSMutableArray arrayWithCapacity:self.moveCount];
+    for (int index = 0; index < self.moveCount; ++index) {
+        MBCMove *move = [_board move:index];
+        NSString *label = MoveLine(move);
+        if (move->fCastling == kCastleKingside)
+            label = @"O-O";
+        else if (move->fCastling == kCastleQueenside)
+            label = @"O-O-O";
+        if (move->fCheckMate)
+            label = [label stringByAppendingString:@"#"];
+        else if (move->fCheck)
+            label = [label stringByAppendingString:@"+"];
+        [labels addObject:label ?: @""];
+    }
+    return labels;
+}
+
+- (BOOL)play:(NSString *)move
+{
+    if (![self.result isEqualToString:@"*"] || ![_board playEngineMove:move])
+        return NO;
+    _legalMoves = nil;
+    return YES;
+}
+
+static BOOL IsFinishedResult(NSString *result)
+{
+    return [@[@"1-0", @"0-1", @"1/2-1/2"] containsObject:result ?: @""];
+}
+
+- (BOOL)undo:(NSInteger)count
+{
+    if (count < 1 || count > self.moveCount || ![_board undoMoves:int(count)])
+        return NO;
+    _savedResult = nil;
+    _legalMoves = nil;
+    return YES;
+}
+
+- (BOOL)finishWithResult:(NSString *)result
+{
+    if (![self.result isEqualToString:@"*"] || !IsFinishedResult(result))
+        return NO;
+    _savedResult = [result copy];
+    return YES;
+}
+
+- (NSData *)gameDataWithWhiteHuman:(BOOL)whiteHuman blackHuman:(BOOL)blackHuman
+{
+    NSMutableDictionary *game = [@{
+        @"Variant": gVariantName[_variant],
+        @"Position": _board.fen,
+        @"Holding": _board.holding,
+        @"Moves": _board.moves,
+        @"White": whiteHuman ? @"White" : @"Computer",
+        @"Black": blackHuman ? @"Black" : @"Computer",
+        @"WhiteType": whiteHuman ? @"human" : @"program",
+        @"BlackType": blackHuman ? @"human" : @"program",
+        @"Result": self.result
+    } mutableCopy];
+    if (_board.initialFen) {
+        game[@"InitialPosition"] = _board.initialFen;
+        game[@"InitialHolding"] = _board.initialHolding;
+    }
+    return [NSPropertyListSerialization dataWithPropertyList:game
+                                                       format:NSPropertyListXMLFormat_v1_0
+                                                      options:0 error:nil];
+}
+
+- (BOOL)loadGameData:(NSData *)data
+{
+    id value = [NSPropertyListSerialization propertyListWithData:data options:0 format:nil error:nil];
+    if (![value isKindOfClass:[NSDictionary class]])
+        return NO;
+    NSDictionary *game = value;
+    for (NSString *key in @[@"Variant", @"Position", @"Holding", @"Moves", @"InitialPosition", @"InitialHolding"])
+        if (game[key] && !ReadGameString(game, key))
+            return NO;
+
+    NSString *position = ReadGameString(game, @"Position");
+    NSString *moves = ReadGameString(game, @"Moves");
+    NSString *setup = ReadGameString(game, @"InitialPosition");
+    if (!position.length && !moves.length && !setup.length)
+        return NO;
+
+    MBCVariant variant = kVarNormal;
+    for (NSInteger index = kVarNormal; index <= kVarLosers; ++index)
+        if ([ReadGameString(game, @"Variant") isEqualToString:gVariantName[index]])
+            variant = MBCVariant(index);
+    MBCBoard *candidate = [[MBCBoard alloc] init];
+    [candidate startGame:variant];
+    if (![candidate setFen:position holding:ReadGameString(game, @"Holding") moves:moves
+                initialFen:setup initialHolding:ReadGameString(game, @"InitialHolding")])
+        return NO;
+    _board = candidate;
+    _variant = variant;
+    NSString *result = ReadGameString(game, @"Result");
+    _savedResult = IsFinishedResult(result) ? result : nil;
+    _legalMoves = nil;
+    return YES;
+}
+
+- (NSData *)pgnDataWithWhiteHuman:(BOOL)whiteHuman blackHuman:(BOOL)blackHuman
+{
+    FILE *file = tmpfile();
+    if (!file)
+        return nil;
+    fprintf(file, "[Event \"Casual Game\"]\n[Site \"?\"]\n[Date \"????.??.??\"]\n"
+                  "[Round \"-\"]\n[White \"%s\"]\n[Black \"%s\"]\n[Result \"%s\"]\n",
+            whiteHuman ? "White" : "Computer", blackHuman ? "Black" : "Computer",
+            self.result.UTF8String);
+    if (_variant != kVarNormal) {
+        const char *variants[] = {"Standard", "Crazyhouse", "Suicide", "Losers"};
+        fprintf(file, "[Variant \"%s\"]\n", variants[_variant]);
+    }
+    if (_board.initialFen)
+        fprintf(file, "[SetUp \"1\"]\n[FEN \"%s\"]\n", _board.initialFen.UTF8String);
+    BOOL written = [_board saveMovesTo:file];
+    fprintf(file, "\n%s\n", self.result.UTF8String);
+    NSMutableData *data = nil;
+    if (written && fflush(file) == 0 && fseek(file, 0, SEEK_SET) == 0) {
+        data = [NSMutableData data];
+        unsigned char buffer[4096];
+        size_t count;
+        while ((count = fread(buffer, 1, sizeof(buffer), file)) > 0)
+            [data appendBytes:buffer length:count];
+        if (ferror(file))
+            data = nil;
+    }
+    int status = fclose(file);
+    return status == 0 ? data : nil;
+}
+
+- (NSString *)bestMoveAtLevel:(NSInteger)level
+{
+    NSArray *moves = OrderedMoves(_board, _variant, self.legalMoves);
+    if (!moves.count || ![self.result isEqualToString:@"*"])
+        return nil;
+
+    int depths[] = {1, 2, 3};
+    int budgets[] = {2000, 6500, 10000};
+    int difficulty = int(MAX(0, MIN(2, level)));
+    // Iterative deepening keeps the best completed search when a position has many drops.
+    NSString *best = moves.firstObject;
+    int nodes = budgets[difficulty];
+    for (int depth = 1; depth <= depths[difficulty]; ++depth) {
+        NSString *candidate = best;
+        int high = -100000;
+        for (NSString *line in moves) {
+            int score;
+            @autoreleasepool {
+                [_board makeMove:[MBCMove moveFromEngineMove:line]];
+                score = -Search(_board, _variant, depth - 1, -100000, -high, nodes);
+                [_board undoMoves:1];
+            }
+            if (score > high) {
+                high = score;
+                candidate = line;
+            }
+            if (nodes <= 0)
+                break;
+        }
+        if (nodes <= 0)
+            break;
+        best = candidate;
+    }
+    return best;
+}
+
+@end
