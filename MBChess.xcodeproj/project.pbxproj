@@ -383,6 +383,9 @@
 		B7C100000000000000000019 /* MBCMoveGenerator.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000009 /* MBCMoveGenerator.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
 		B7C10000000000000000001A /* MBCPlayer.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C10000000000000000000A /* MBCPlayer.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
 		B7C100000000000000000033 /* ChessMobileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000031 /* ChessMobileUITests.swift */; };
+		B7C200000000000000000011 /* WoodenChessBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000001 /* WoodenChessBoard.swift */; };
+		B7C200000000000000000012 /* Meshes in Resources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000002 /* Meshes */; };
+		B7C200000000000000000013 /* Wood in Resources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000003 /* Wood */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -655,6 +658,9 @@
 		B7C10000000000000000000B /* Chess360.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chess360.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7C100000000000000000031 /* ChessMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileUITests/ChessMobileUITests.swift; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000032 /* ChessMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChessMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7C200000000000000000001 /* WoodenChessBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/WoodenChessBoard.swift; sourceTree = SOURCE_ROOT; };
+		B7C200000000000000000002 /* Meshes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Meshes; path = Resources/Meshes; sourceTree = SOURCE_ROOT; };
+		B7C200000000000000000003 /* Wood */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Wood; path = Styles/Wood; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -1124,6 +1130,9 @@
 		B7C100000000000000000020 /* Chess for iOS */ = {
 			isa = PBXGroup;
 			children = (
+				B7C200000000000000000001 /* WoodenChessBoard.swift */,
+				B7C200000000000000000002 /* Meshes */,
+				B7C200000000000000000003 /* Wood */,
 				B7C100000000000000000001 /* ChessMobileApp.swift */,
 				B7C100000000000000000002 /* ChessGame.swift */,
 				B7C100000000000000000003 /* MobileChessCore.mm */,
@@ -1591,6 +1600,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B7C200000000000000000012 /* Meshes in Resources */,
+				B7C200000000000000000013 /* Wood in Resources */,
 				B7C100000000000000000017 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1812,6 +1823,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B7C200000000000000000011 /* WoodenChessBoard.swift in Sources */,
 				B7C100000000000000000011 /* ChessMobileApp.swift in Sources */,
 				B7C100000000000000000012 /* ChessGame.swift in Sources */,
 				B7C100000000000000000013 /* MobileChessCore.mm in Sources */,
@@ -2047,6 +2059,7 @@
 				ORDER_FILE = Chess.order;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess;
+				PRODUCT_MODULE_NAME = Chess;
 				PRODUCT_NAME = Chess360;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2093,6 +2106,7 @@
 				ORDER_FILE = Chess.order;
 				OTHER_LDFLAGS = "";
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess;
+				PRODUCT_MODULE_NAME = Chess;
 				PRODUCT_NAME = Chess360;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2136,6 +2150,7 @@
 				MARKETING_VERSION = 3.18;
 				ORDER_FILE = Chess.order;
 				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess;
+				PRODUCT_MODULE_NAME = Chess;
 				PRODUCT_NAME = Chess360;
 				PROVISIONING_PROFILE = "";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -2281,6 +2296,7 @@
 				LIBRARY_SEARCH_PATHS = "";
 				OTHER_CFLAGS = "";
 				OTHER_LDFLAGS = "";
+				PRODUCT_MODULE_NAME = Chess_Tuner;
 				PRODUCT_NAME = "Chess360 Tuner";
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ChessTuner-Bridging-Header.h";
@@ -2312,6 +2328,7 @@
 				LIBRARY_SEARCH_PATHS = "";
 				OTHER_CFLAGS = "";
 				OTHER_LDFLAGS = "";
+				PRODUCT_MODULE_NAME = Chess_Tuner;
 				PRODUCT_NAME = "Chess360 Tuner";
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ChessTuner-Bridging-Header.h";
@@ -2341,6 +2358,7 @@
 				LIBRARY_SEARCH_PATHS = "";
 				OTHER_CFLAGS = "";
 				OTHER_LDFLAGS = "";
+				PRODUCT_MODULE_NAME = Chess_Tuner;
 				PRODUCT_NAME = "Chess360 Tuner";
 				SECTORDER_FLAGS = "";
 				SWIFT_OBJC_BRIDGING_HEADER = "ChessTuner-Bridging-Header.h";

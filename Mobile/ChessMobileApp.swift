@@ -39,6 +39,7 @@ struct ChessScreen: View {
     @Environment(\.scenePhase) private var scenePhase
     @StateObject private var game = ChessGame()
     @AppStorage("ChessMobile.palette") private var palette: BoardPalette = .moss
+    @AppStorage("ChessMobile.woodenBoard") private var woodenBoard = true
     @AppStorage("ChessMobile.coordinates") private var coordinates = true
     @AppStorage("ChessMobile.speak") private var speak = false
     @State private var flipped = false
@@ -224,10 +225,20 @@ struct ChessScreen: View {
         VStack(spacing: 9) {
             if showStatus { status.padding(.bottom, 4) }
             if game.variant == .crazyhouse { reserveRow(white: flipped) }
-            ChessBoardView(game: game, palette: palette, flipped: flipped, coordinates: coordinates)
-                .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
-                .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13)) }
+            Group {
+                if woodenBoard {
+                    WoodenChessBoard(game: game, flipped: flipped, coordinates: coordinates)
+                        .background {
+                            LinearGradient(colors: [Color(white: 0.61), Color(white: 0.25), Color(white: 0.19)],
+                                           startPoint: .top, endPoint: .bottom)
+                        }
+                } else {
+                    ChessBoardView(game: game, palette: palette, flipped: flipped, coordinates: coordinates)
+                }
+            }
+            .frame(width: size, height: size)
+            .clipShape(RoundedRectangle(cornerRadius: 9))
+            .overlay { RoundedRectangle(cornerRadius: 9).strokeBorder(.white.opacity(0.13)).allowsHitTesting(false) }
             if game.variant == .crazyhouse { reserveRow(white: !flipped) }
         }
     }
@@ -336,8 +347,14 @@ struct ChessScreen: View {
     private var settingsSheet: some View {
         NavigationStack {
             Form {
-                Picker("Board palette", selection: $palette) {
-                    ForEach(BoardPalette.allCases) { Text($0.rawValue).tag($0) }
+                Picker("Board style", selection: $woodenBoard) {
+                    Text("Classic Wood 3D").tag(true)
+                    Text("Flat").tag(false)
+                }
+                if !woodenBoard {
+                    Picker("Board palette", selection: $palette) {
+                        ForEach(BoardPalette.allCases) { Text($0.rawValue).tag($0) }
+                    }
                 }
                 Toggle("Show coordinates", isOn: $coordinates)
                 Toggle("Speak moves", isOn: $speak)
