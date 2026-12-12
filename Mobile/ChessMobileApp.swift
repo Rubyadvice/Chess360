@@ -3,6 +3,11 @@ import UniformTypeIdentifiers
 
 @main
 struct ChessMobileApp: App {
+    init() {
+        // Analysis Mode foley is synthesised once, in the background, at launch.
+        TactileSoundEngine.shared.prepare()
+    }
+
     var body: some Scene {
         WindowGroup {
             ChessScreen()
@@ -53,6 +58,7 @@ struct ChessScreen: View {
     @State private var fileError: String?
     @State private var showResign = false
     @State private var showDraw = false
+    @State private var analysis: AnalysisLaunch?
 
     var body: some View {
         GeometryReader { geometry in
@@ -99,6 +105,9 @@ struct ChessScreen: View {
             }
         }
         .sheet(isPresented: $showSettings) { settingsSheet }
+        .fullScreenCover(item: $analysis, onDismiss: { game.activate() }) { launch in
+            AnalysisScreen(launch: launch)
+        }
         .sheet(isPresented: $showHistory) {
             NavigationStack {
                 MoveHistory(labels: game.labels)
@@ -174,6 +183,8 @@ struct ChessScreen: View {
                     .keyboardShortcut("s")
                 Button("Export PGN", systemImage: "square.and.arrow.up") { export(ChessTransfer.pgnType) }
                 Divider()
+                Button("Analyze Game", systemImage: "scope") { openAnalysis() }
+                    .keyboardShortcut("a", modifiers: [.command, .shift])
                 Button("Settings", systemImage: "gearshape") { showSettings = true }
                 if !game.gameOver && game.isHumanTurn {
                     Divider()
@@ -270,6 +281,7 @@ struct ChessScreen: View {
             action("Hint", "lightbulb", enabled: game.canHint, id: "hint") { game.requestHint() }
             action("Flip", "arrow.left.arrow.right", id: "flip") { flipped.toggle() }
             action("New", "plus", id: "new-game") { showNew = true }
+            action("Analyze", "scope", id: "analyze") { openAnalysis() }
             if !game.gameOver && (!game.isHumanTurn || game.players == .twoComputers) {
                 action(game.computerPaused ? "Resume" : "Pause",
                        game.computerPaused ? "play" : "pause",
@@ -363,6 +375,12 @@ struct ChessScreen: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showSettings = false } } }
         }
+    }
+
+    private func openAnalysis() {
+        game.suspend()
+        analysis = AnalysisLaunch(gameData: game.data(as: ChessTransfer.gameType), variant: game.variant,
+                                  result: game.result, flipped: flipped)
     }
 
     private func openGame(at url: URL) {

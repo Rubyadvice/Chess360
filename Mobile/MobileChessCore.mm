@@ -119,6 +119,89 @@ static int Search(MBCBoard *board, MBCVariant variant, int depth, int alpha, int
     return alpha;
 }
 
+static BOOL IsCaptureOrPromotion(MBCBoard *board, NSString *line)
+{
+    const char *text = line.UTF8String;
+    if (text[1] == '@')
+        return NO;
+    return [board curContents:Square(text[2], text[3] - '0')] || line.length == 5;
+}
+
+/// Captures-only search at the leaves of the analysis search, so the score does not swing
+/// on a hanging recapture just past the horizon.
+static int Quiesce(MBCBoard *board, MBCVariant variant, int alpha, int beta, int &nodes, int ply)
+{
+    int stand = Evaluate(board, variant);
+    if (--nodes <= 0 || ply >= 4 || IsAntichess(variant))
+        return stand;
+    if (stand >= beta)
+        return stand;
+    if (stand > alpha)
+        alpha = stand;
+    for (NSString *line in OrderedMoves(board, variant, [board legalEngineMoves])) {
+        if (!IsCaptureOrPromotion(board, line))
+            continue;
+        int score;
+        @autoreleasepool {
+            [board makeMove:[MBCMove moveFromEngineMove:line]];
+            score = -Quiesce(board, variant, -beta, -alpha, nodes, ply + 1);
+            [board undoMoves:1];
+        }
+        if (score > alpha)
+            alpha = score;
+        if (alpha >= beta || nodes <= 0)
+            break;
+    }
+    return alpha;
+}
+
+/// Alpha-beta that also returns its principal variation.
+static int SearchPV(MBCBoard *board, MBCVariant variant, int depth, int alpha, int beta, int &nodes,
+                    NSMutableArray<NSString *> *pv, NSArray<NSString *> *hint, NSUInteger ply)
+{
+    [pv removeAllObjects];
+    if (--nodes <= 0)
+        return Evaluate(board, variant);
+    NSArray *legal = [board legalEngineMoves];
+    NSString *result = GameResult(board, variant, legal);
+    if (![result isEqualToString:@"*"]) {
+        if ([result isEqualToString:@"1/2-1/2"])
+            return 0;
+        BOOL whiteWins = [result isEqualToString:@"1-0"];
+        return whiteWins == [board whiteToMove] ? 50000 + depth : -50000 - depth;
+    }
+    if (!depth)
+        return Quiesce(board, variant, alpha, beta, nodes, 0);
+
+    NSMutableArray<NSString *> *child = [NSMutableArray array];
+    NSMutableArray<NSString *> *ordered = [OrderedMoves(board, variant, legal) mutableCopy];
+    // Search the previous iteration's line first: it makes the cutoffs that let depth 3 finish.
+    NSString *expected = hint && ply < hint.count ? hint[ply] : nil;
+    if (expected && [ordered containsObject:expected]) {
+        [ordered removeObject:expected];
+        [ordered insertObject:expected atIndex:0];
+    } else {
+        hint = nil;
+    }
+    for (NSString *line in ordered) {
+        int score;
+        @autoreleasepool {
+            [board makeMove:[MBCMove moveFromEngineMove:line]];
+            NSArray *childHint = hint && [line isEqualToString:expected] ? hint : nil;
+            score = -SearchPV(board, variant, depth - 1, -beta, -alpha, nodes, child, childHint, ply + 1);
+            [board undoMoves:1];
+        }
+        if (score > alpha) {
+            alpha = score;
+            [pv setArray:@[line]];
+            [pv addObjectsFromArray:child];
+        }
+        if (alpha >= beta || nodes <= 0)
+            break;
+    }
+    return alpha;
+}
+
 @implementation MobileChessCore {
     MBCBoard *_board;
     MBCVariant _variant;
@@ -182,6 +265,14 @@ static int Search(MBCBoard *board, MBCVariant variant, int depth, int alpha, int
         [labels addObject:label ?: @""];
     }
     return labels;
+}
+
+- (NSArray<NSString *> *)moveNotations
+{
+    NSMutableArray *notations = [NSMutableArray arrayWithCapacity:self.moveCount];
+    for (int index = 0; index < self.moveCount; ++index)
+        [notations addObject:MoveLine([_board move:index]) ?: @""];
+    return notations;
 }
 
 - (BOOL)play:(NSString *)move
@@ -334,6 +425,54 @@ static BOOL IsFinishedResult(NSString *result)
         best = candidate;
     }
     return best;
+}
+
+- (NSDictionary<NSString *, id> *)analyzeWithDepth:(NSInteger)maxDepth nodes:(NSInteger)budget
+{
+    BOOL white = [_board whiteToMove];
+    NSArray *legal = [_board legalEngineMoves];
+    NSString *result = GameResult(_board, _variant, legal);
+    if (![result isEqualToString:@"*"]) {
+        int score = [result isEqualToString:@"1-0"] ? 50000 : [result isEqualToString:@"0-1"] ? -50000 : 0;
+        return @{@"score": @(score), @"mate": @0, @"pv": @[], @"depth": @0, @"volatility": @0};
+    }
+    int nodes = int(MAX(budget, 100));
+    NSArray<NSString *> *bestLine = @[];
+    NSString *shallowBest = nil;
+    int bestScore = Evaluate(_board, _variant);
+    int previousScore = bestScore;
+    int completed = 0;
+    for (int depth = 1; depth <= MAX(1, maxDepth); ++depth) {
+        NSMutableArray<NSString *> *line = [NSMutableArray array];
+        int score = SearchPV(_board, _variant, depth, -100000, 100000, nodes, line, bestLine, 0);
+        if (nodes <= 0 && depth > 1)
+            break;
+        previousScore = completed ? bestScore : score;
+        bestScore = score;
+        if (line.count)
+            bestLine = [line copy];
+        if (depth == 1)
+            shallowBest = line.firstObject;
+        completed = depth;
+        if (abs(score) >= 49000 || nodes <= 0)
+            break;
+    }
+    int mate = 0;
+    if (abs(bestScore) >= 49000) {
+        int plies = completed - (abs(bestScore) - 50000);
+        int moves = MAX(1, (plies + 1) / 2);
+        mate = (bestScore > 0) == white ? moves : -moves;
+    }
+    NSMutableDictionary *analysis = [@{
+        @"score": @(white ? bestScore : -bestScore),
+        @"mate": @(mate),
+        @"pv": bestLine,
+        @"depth": @(completed),
+        @"volatility": @(abs(bestScore - previousScore)),
+    } mutableCopy];
+    if (shallowBest)
+        analysis[@"shallowBest"] = shallowBest;
+    return analysis;
 }
 
 @end

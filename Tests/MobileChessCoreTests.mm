@@ -30,6 +30,8 @@ int main(void)
         Play(game, @[@"e2e4", @"a7a6", @"e4e5", @"d7d5"]);
         Require([game.legalMoves containsObject:@"e5d6"], @"En passant was offered");
         Play(game, @[@"e5d6"]);
+        Require([game.moveNotations isEqual:(@[@"e2e4", @"a7a6", @"e4e5", @"d7d5", @"e5d6"])],
+                @"Move notations replay the game in engine format");
         Require([game undo:1] && [game.legalMoves containsObject:@"e5d6"], @"En passant is restored after undo");
 
         NSData *saved = [game gameDataWithWhiteHuman:YES blackHuman:NO];
@@ -80,6 +82,26 @@ int main(void)
         NSData *pgn = [game pgnDataWithWhiteHuman:YES blackHuman:NO];
         NSString *exportedPGN = [[NSString alloc] initWithData:pgn encoding:NSUTF8StringEncoding];
         Require([game.result isEqualToString:@"0-1"] && [exportedPGN containsString:@"Qh4#"], @"Mobile PGN records checkmate");
+        game = [[MobileChessCore alloc] initWithVariant:0];
+        Play(game, @[@"f2f3", @"e7e5", @"g2g4"]);
+        CFAbsoluteTime started = CFAbsoluteTimeGetCurrent();
+        NSDictionary *analysis = [game analyzeWithDepth:3 nodes:30000];
+        Require([analysis[@"mate"] integerValue] == -1 && [[analysis[@"pv"] firstObject] isEqualToString:@"d8h4"] &&
+                    [analysis[@"score"] integerValue] <= -49000 && game.moveCount == 3,
+                @"Analysis reports Black's mate in one with its line");
+        game = [[MobileChessCore alloc] initWithVariant:0];
+        Play(game, @[@"e2e4", @"d7d5", @"e4d5", @"d8d5"]);
+        analysis = [game analyzeWithDepth:3 nodes:30000];
+        Require([analysis[@"pv"] count] >= 2 && [analysis[@"mate"] integerValue] == 0 &&
+                    labs([analysis[@"score"] integerValue]) < 400 && game.moveCount == 4,
+                @"Analysis of a quiet position gives a line and a modest score");
+        printf("Analysis depth %ld in %.0f ms\n", (long)[analysis[@"depth"] integerValue],
+               (CFAbsoluteTimeGetCurrent() - started) * 1000);
+        game = [[MobileChessCore alloc] initWithVariant:0];
+        Play(game, @[@"e2e4", @"e7e5", @"d1h5", @"b8c6", @"f1c4", @"g8f6", @"h5f7"]);
+        analysis = [game analyzeWithDepth:3 nodes:30000];
+        Require([analysis[@"score"] integerValue] >= 49000 && [analysis[@"pv"] count] == 0,
+                @"Analysis of a finished game reports the result");
         puts("Mobile chess core tests passed.");
     }
 }
