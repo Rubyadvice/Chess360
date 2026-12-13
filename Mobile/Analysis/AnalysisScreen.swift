@@ -35,7 +35,8 @@ struct AnalysisLayout {
         static let margin: CGFloat = 12
     }
 
-    init(size: CGSize, insets: EdgeInsets) {
+    /// `showsBook` false (the live game) gives the scorebook's space to the board.
+    init(size: CGSize, insets: EdgeInsets, showsBook: Bool = true) {
         let safe = CGRect(x: insets.leading, y: insets.top,
                           width: max(size.width - insets.leading - insets.trailing, 1),
                           height: max(size.height - insets.top - insets.bottom, 1))
@@ -47,8 +48,9 @@ struct AnalysisLayout {
             let bookWidth = min(max(safe.width * 0.27, 280), 360)
             let bookRect = CGRect(x: safe.maxX - bookWidth - margin, y: safe.minY + margin, width: bookWidth,
                                   height: safe.height - margin * 2)
-            book = bookRect
-            header = CGRect(x: panel.maxX + margin, y: safe.minY + 8, width: bookRect.minX - panel.maxX - margin * 2, height: 48)
+            book = showsBook ? bookRect : nil
+            let right = showsBook ? bookRect.minX - margin : safe.maxX - margin
+            header = CGRect(x: panel.maxX + margin, y: safe.minY + 8, width: right - panel.maxX - margin, height: 48)
             let area = CGRect(x: header.minX, y: header.maxY + 4, width: header.width, height: safe.maxY - header.maxY - margin)
             board = Self.fit(area)
         } else if landscape {
@@ -106,6 +108,7 @@ struct AnalysisScreen: View {
     @State private var drawer: Drawer?
     @State private var chalkMode = false
     @State private var chalkInk: ChalkInk = .chalk
+    @State private var cameraRequest = CameraRequest()
 
     init(launch: AnalysisLaunch) {
         _session = StateObject(wrappedValue: AnalysisSession(gameData: launch.gameData, variant: launch.variant,
@@ -125,7 +128,7 @@ struct AnalysisScreen: View {
                 AnalysisBoardView(state: session.boardState, cursor: session.displayIndex, flipped: flipped,
                                   coordinates: coordinates, baked: library.baked, boardRect: layout.board,
                                   ghostLine: ghosts && !spoilerFree ? session.ghostLine : [],
-                                  renderStats: renderStats)
+                                  renderStats: renderStats, cameraRequest: cameraRequest)
                     .accessibilityIdentifier("analysis-board")
 
                 ChalkMarksView(marks: chalk.marks(for: session.displayKey))
@@ -272,6 +275,7 @@ struct AnalysisScreen: View {
                 }
                 .buttonStyle(BrassButtonStyle())
                 .accessibilityIdentifier("analysis-flip")
+                CameraViewControl { cameraRequest.send($0) }
             }
             .padding(.horizontal, 4)
         case .side, .stacked:
@@ -436,6 +440,7 @@ struct AnalysisScreen: View {
                     }
                     .buttonStyle(BrassButtonStyle())
                     .accessibilityIdentifier("analysis-flip")
+                    CameraViewControl { cameraRequest.send($0) }
                 }
                 .padding(20)
                 .frame(maxWidth: 460)
@@ -466,9 +471,12 @@ struct AnalysisBoardView: UIViewRepresentable {
     let ghostLine: [String]
     /// SceneKit's frame-rate and draw-call overlay, for profiling.
     let renderStats: Bool
+    /// Side / Standard / Top requests from the view buttons.
+    var cameraRequest = CameraRequest()
 
     final class Coordinator {
         var cursor: Int?
+        var cameraRequestID = 0
     }
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -483,6 +491,10 @@ struct AnalysisBoardView: UIViewRepresentable {
     func updateUIView(_ view: WoodenBoardScene, context: Context) {
         view.boardRect = boardRect
         view.showsStatistics = renderStats
+        if context.coordinator.cameraRequestID != cameraRequest.id {
+            context.coordinator.cameraRequestID = cameraRequest.id
+            view.showCameraView(cameraRequest.view)
+        }
         var animated = false
         if let previous = context.coordinator.cursor, abs(previous - cursor) == 1 { animated = true }
         context.coordinator.cursor = cursor
@@ -492,5 +504,99 @@ struct AnalysisBoardView: UIViewRepresentable {
         }
         view.update(state: state, flipped: flipped, coordinates: coordinates, animated: animated)
         view.showGhostLine(ghostLine, from: state.squares)
+    }
+}
+
+/// The live game on the lamp-lit tabletop: the same SceneKit table as Analysis Mode, but
+/// interactive, with moves sliding across the felt as they are played.
+struct GameTableBoardView: UIViewRepresentable {
+    @ObservedObject var game: ChessGame
+    let flipped: Bool
+    let coordinates: Bool
+    let baked: BakedTheme?
+    let boardRect: CGRect
+    /// Side / Standard / Top requests from the view buttons.
+    var cameraRequest = CameraRequest()
+    /// The chess clock standing beside the board; nil leaves it off the table.
+    var clock: ChessClock?
+    var openClockSettings: () -> Void = {}
+
+    final class Coordinator {
+        var moveCount: Int?
+        var cameraRequestID = 0
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeUIView(context: Context) -> WoodenBoardScene {
+        let view = WoodenBoardScene()
+        view.foley = AnalysisFoley.shared
+        view.enableAnalysis(xray: false)
+        return view
+    }
+
+    func updateUIView(_ view: WoodenBoardScene, context: Context) {
+        view.onTap = { game.tap($0) }
+        view.onDrag = { game.drag(from: $0, to: $1) }
+        view.canGrab = { game.canPickUp($0) }
+        view.boardRect = boardRect
+        if context.coordinator.cameraRequestID != cameraRequest.id {
+            context.coordinator.cameraRequestID = cameraRequest.id
+            view.showCameraView(cameraRequest.view)
+        }
+        // One move played (or taken back) slides; a new or loaded game snaps into place.
+        let count = game.labels.count
+        let previous = context.coordinator.moveCount
+        var animated = previous.map { abs($0 - count) == 1 } ?? false
+        context.coordinator.moveCount = count
+        // The computer's moves are carried across slowly by hand; the player's own and
+        // take-backs slide.
+        view.moveStyle = previous.map { count == $0 + 1 } == true && game.lastMoveByComputer ? .hand : .slide
+        if let baked, view.appliedTheme != baked.theme {
+            view.apply(AnalysisSceneMaterials(baked))
+            animated = false
+        }
+        view.update(state: game.boardState, flipped: flipped, coordinates: coordinates, animated: animated)
+        // After the board update, so the clock turns with a flip.
+        view.onClockSettings = openClockSettings
+        view.attachClock(clock, whiteOnLeft: !flipped)
+    }
+}
+
+/// Side / Standard / Top camera buttons, with a one-line reminder of the camera gestures.
+struct CameraViewControl: View {
+    let show: (BoardCameraView) -> Void
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(spacing: 6) {
+                button("Side", "rectangle.split.1x2", .side, hint: "Level with the board")
+                button("Standard", "camera.metering.center.weighted", .standard, hint: "The default view")
+                button("Top", "square.grid.3x3", .top, hint: "Straight down onto the board")
+            }
+            Text("Two fingers up/down: angle · twist: turn · pinch: zoom · three fingers: pan")
+                .font(.system(size: 9, weight: .medium, design: .serif).italic())
+                .foregroundStyle(.white.opacity(0.55))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func button(_ title: String, _ icon: String, _ view: BoardCameraView, hint: String) -> some View {
+        Button { show(view) } label: {
+            VStack(spacing: 2) {
+                Image(systemName: icon).font(.system(size: 13, weight: .bold))
+                Text(title)
+                    .font(.system(size: 10, weight: .semibold, design: .serif))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(BrassButtonStyle())
+        .accessibilityLabel("\(title) view")
+        .accessibilityHint(hint)
+        .accessibilityIdentifier("camera-\(title.lowercased())")
     }
 }

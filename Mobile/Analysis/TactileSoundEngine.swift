@@ -72,22 +72,9 @@ final class TactileSoundEngine: @unchecked Sendable {
             guard themed.isEmpty else { return }
             let started = CFAbsoluteTimeGetCurrent()
             let rate = Float(format.sampleRate)
-            for theme in AnalysisMaterialTheme.allCases {
-                var bank: [Foley: [AVAudioPCMBuffer]] = [:]
-                let a = theme.acoustics
-                for weight in PieceWeight.allCases {
-                    bank[.piece(weight)] = buffers(.piece(weight), theme: theme) {
-                        FoleySynth.piece(weight, acoustics: a, variant: $0, sampleRate: rate)
-                    }
-                }
-                bank[.captureClack] = buffers(.captureClack, theme: theme) {
-                    FoleySynth.captureClack(acoustics: a, variant: $0, sampleRate: rate)
-                }
-                bank[.velvetDrop] = buffers(.velvetDrop, theme: theme) {
-                    FoleySynth.velvetDrop(variant: $0, sampleRate: rate)
-                }
-                themed[theme] = bank
-            }
+            // Only the current theme at launch; the others are made the first time they're chosen,
+            // so launch isn't spent synthesising sounds for two dozen tables nobody is using.
+            ensureBank(theme)
             for foley in Foley.mechanisms {
                 mechanisms[foley] = buffers(foley, theme: nil) { variant in
                     switch foley {
@@ -136,7 +123,10 @@ final class TactileSoundEngine: @unchecked Sendable {
 
     /// Selects which theme's acoustic bank piece, clack and drop sounds come from.
     func setTheme(_ theme: AnalysisMaterialTheme) {
-        queue.async { [self] in self.theme = theme }
+        queue.async { [self] in
+            self.theme = theme
+            if !themed.isEmpty || !mechanisms.isEmpty { ensureBank(theme) }
+        }
     }
 
     /// Plays one sound. `pan` is -1…1 (scaled to ±0.35); `delay` schedules it on the
@@ -189,6 +179,26 @@ final class TactileSoundEngine: @unchecked Sendable {
     }
 
     // MARK: Graph
+
+    /// Synthesises `theme`'s piece, capture and tray sounds if they aren't ready. Queue only.
+    private func ensureBank(_ theme: AnalysisMaterialTheme) {
+        guard themed[theme] == nil else { return }
+        let rate = Float(format.sampleRate)
+        var bank: [Foley: [AVAudioPCMBuffer]] = [:]
+        let a = theme.acoustics
+        for weight in PieceWeight.allCases {
+            bank[.piece(weight)] = buffers(.piece(weight), theme: theme) {
+                FoleySynth.piece(weight, acoustics: a, variant: $0, sampleRate: rate)
+            }
+        }
+        bank[.captureClack] = buffers(.captureClack, theme: theme) {
+            FoleySynth.captureClack(acoustics: a, variant: $0, sampleRate: rate)
+        }
+        bank[.velvetDrop] = buffers(.velvetDrop, theme: theme) {
+            FoleySynth.velvetDrop(variant: $0, sampleRate: rate)
+        }
+        themed[theme] = bank
+    }
 
     private func buffers(_ foley: Foley, theme: AnalysisMaterialTheme?, synth: (Int) -> [Float]) -> [AVAudioPCMBuffer] {
         if let override = loadOverride(foley, theme: theme) { return [override] }

@@ -133,6 +133,10 @@ final class ChessGame: ObservableObject {
     @Published private(set) var thinking = false
     @Published private(set) var requestingHint = false
     @Published private(set) var computerPaused = false
+    /// Changes whenever a new game starts or one is opened (the chess clock resets on it).
+    @Published private(set) var gameID = UUID()
+    /// The game ended because a flag fell.
+    @Published private(set) var timeForfeit = false
     @Published private(set) var variant: ChessVariant = .standard
     @Published private(set) var players: ChessPlayers = .computerBlack
     @Published private(set) var level: ChessLevel = .club
@@ -173,9 +177,9 @@ final class ChessGame: ObservableObject {
 
     var status: String {
         switch result {
-        case "1-0": "White wins"
-        case "0-1": "Black wins"
-        case "1/2-1/2": "Draw"
+        case "1-0": timeForfeit ? "White wins on time" : "White wins"
+        case "0-1": timeForfeit ? "Black wins on time" : "Black wins"
+        case "1/2-1/2": timeForfeit ? "Draw · flag fell, no mating material" : "Draw"
         default:
             if thinking { "Computer is thinking" }
             else if computerPaused && !isHumanTurn { "Computer paused" }
@@ -195,6 +199,8 @@ final class ChessGame: ObservableObject {
         self.players = players
         self.level = level
         computerPaused = false
+        timeForfeit = false
+        gameID = UUID()
         clearSelection()
         refresh()
         persist()
@@ -209,6 +215,8 @@ final class ChessGame: ObservableObject {
         variant = ChessVariant(rawValue: core.variant) ?? .standard
         players = Self.players(in: data)
         computerPaused = players == .twoComputers
+        timeForfeit = false
+        gameID = UUID()
         clearSelection()
         refresh()
         persist()
@@ -235,6 +243,17 @@ final class ChessGame: ObservableObject {
         } else {
             clearSelection()
         }
+    }
+
+    /// Whether the player may pick up the piece on `square` right now.
+    func canPickUp(_ square: Int) -> Bool {
+        canInteract && ChessPiece(squares[square])?.white == whiteToMove
+    }
+
+    /// Whether the last move was played by the computer (it is carried across by hand).
+    var lastMoveByComputer: Bool {
+        // The side that just moved is the one not to move now.
+        whiteToMove ? !players.blackHuman : !players.whiteHuman
     }
 
     func drag(from source: Int, to destination: Int) {
@@ -266,6 +285,7 @@ final class ChessGame: ObservableObject {
             if core.moveCount == 1 && isHumanTurn { computerPaused = true }
         }
         guard core.undo(count) else { return }
+        timeForfeit = false
         clearSelection()
         refresh()
         persist()
@@ -280,6 +300,36 @@ final class ChessGame: ObservableObject {
     func resign() {
         guard isHumanTurn else { return }
         finish(whiteToMove ? "0-1" : "1-0")
+    }
+
+    /// A flag fell. The side loses on time, unless the opponent has no way to checkmate,
+    /// in which case the game is drawn (FIDE Laws, 6.9).
+    func loseOnTime(white: Bool) {
+        guard !gameOver else { return }
+        timeForfeit = true
+        if hasMatingMaterial(white: !white) {
+            finish(white ? "0-1" : "1-0")
+        } else {
+            finish("1/2-1/2")
+        }
+    }
+
+    /// Whether `white`'s side could still deliver mate by any series of legal moves: anything
+    /// beyond a lone king or a king and one minor piece.
+    private func hasMatingMaterial(white: Bool) -> Bool {
+        var minors = 0
+        for code in squares {
+            guard let piece = ChessPiece(code), piece.white == white, piece.type != 1 else { continue }
+            switch piece.type {
+            case 3, 4: minors += 1
+            default: return true
+            }
+        }
+        // Crazyhouse: a piece in hand can still be dropped.
+        for (code, count) in reserves.enumerated() where count > 0 {
+            if let piece = ChessPiece(UInt8(code)), piece.white == white { return true }
+        }
+        return minors >= 2
     }
 
     func agreeDraw() {
@@ -369,16 +419,17 @@ final class ChessGame: ObservableObject {
         guard let snapshot = data(as: ChessTransfer.gameType) else { return }
         let difficulty = forHint ? max(level.rawValue, 1) : level.rawValue
         if forHint { requestingHint = true } else { thinking = true }
+        let started = ContinuousClock.now
+        let pause = forHint ? Duration.zero : Self.humanThinkingTime(moveNumber: core.moveCount)
         searchTask = Task { [weak self] in
-            if !forHint {
-                try? await Task.sleep(for: .milliseconds(240))
-                guard !Task.isCancelled else { return }
-            }
             let notation = await Task.detached(priority: .userInitiated) {
                 let worker = MobileChessCore(variant: 0)
                 guard worker.loadGameData(snapshot) else { return nil as String? }
                 return worker.bestMove(atLevel: difficulty)
             }.value
+            // Think like a person: never instantly, never on a metronome, never long.
+            let remaining = pause - (ContinuousClock.now - started)
+            if remaining > .zero { try? await Task.sleep(for: remaining) }
             guard !Task.isCancelled, let self else { return }
             self.searchTask = nil
             self.thinking = false
@@ -387,6 +438,24 @@ final class ChessGame: ObservableObject {
                 if forHint { self.hint = move } else { self.apply(move) }
             }
         }
+    }
+
+    /// How long the computer seems to think before moving: quick in the opening, usually one
+    /// to three seconds after, now and then a longer look. Kept under four seconds so the move,
+    /// carried across at a human pace, is on the board within five.
+    static func humanThinkingTime(moveNumber: Int) -> Duration {
+        let seconds: Double
+        let roll = Double.random(in: 0...1)
+        if moveNumber < 6 {
+            seconds = .random(in: 0.6...1.5)
+        } else if roll < 0.15 {
+            seconds = .random(in: 0.7...1.1)   // an obvious reply
+        } else if roll < 0.85 {
+            seconds = .random(in: 1.1...2.6)
+        } else {
+            seconds = .random(in: 2.6...3.6)   // a harder position
+        }
+        return .milliseconds(Int(seconds * 1000))
     }
 
     private static func players(in data: Data) -> ChessPlayers {

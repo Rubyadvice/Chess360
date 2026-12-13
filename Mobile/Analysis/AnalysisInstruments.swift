@@ -506,7 +506,9 @@ struct ThemeSelectorKnob: View {
     private let positions = AnalysisMaterialTheme.allCases
     private func angle(_ option: AnalysisMaterialTheme) -> Double {
         let index = Double(positions.firstIndex(of: option) ?? 0)
-        return (index - Double(positions.count - 1) / 2) * 55
+        // Spread the detents over at most 300° so eight themes still fit on the dial.
+        let step = min(55, 300 / Double(max(positions.count - 1, 1)))
+        return (index - Double(positions.count - 1) / 2) * step
     }
 
     var body: some View {
@@ -530,30 +532,49 @@ struct ThemeSelectorKnob: View {
                 advance(value.translation.width + -value.translation.height > 0 ? 1 : -1)
             })
 
-            VStack(alignment: .leading, spacing: 3) {
-                ForEach(positions) { option in
-                    Button {
-                        select(option)
-                    } label: {
-                        HStack(spacing: 6) {
-                            Circle()
-                                .fill(option == theme ? Color(red: 1, green: 0.86, blue: 0.55) : .black.opacity(0.35))
-                                .frame(width: 6, height: 6)
-                                .shadow(color: option == theme ? .orange.opacity(0.8) : .clear, radius: 3)
-                            Text(option.title.uppercased())
-                                .font(.system(size: 9, weight: .bold, design: .serif))
-                                .tracking(1)
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.7)
-                                .foregroundStyle(Color(red: 0.95, green: 0.88, blue: 0.72).opacity(option == theme ? 0.95 : 0.5))
+            // Short names in two columns past four themes, three past twelve; past
+            // eighteen the list scrolls so the rail keeps its height.
+            if positions.count > 18 {
+                ScrollViewReader { proxy in
+                    ScrollView(.vertical) { themeList.padding(.trailing, 4) }
+                        .frame(height: 112)
+                        .onAppear { proxy.scrollTo(theme.id, anchor: .center) }
+                        .onChange(of: theme) { _, selected in
+                            withAnimation { proxy.scrollTo(selected.id, anchor: .center) }
                         }
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(option.title)
-                    .accessibilityAddTraits(option == theme ? .isSelected : [])
-                    .accessibilityIdentifier("analysis-theme-\(option.rawValue)")
                 }
+            } else {
+                themeList
+            }
+        }
+    }
+
+    private var themeList: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6, alignment: .leading),
+                                 count: positions.count > 12 ? 3 : positions.count > 4 ? 2 : 1),
+                  alignment: .leading, spacing: 4) {
+            ForEach(positions) { option in
+                Button {
+                    select(option)
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle()
+                            .fill(option == theme ? Color(red: 1, green: 0.86, blue: 0.55) : .black.opacity(0.35))
+                            .frame(width: 6, height: 6)
+                            .shadow(color: option == theme ? .orange.opacity(0.8) : .clear, radius: 3)
+                        Text((positions.count > 4 ? option.shortTitle : option.title).uppercased())
+                            .font(.system(size: 9, weight: .bold, design: .serif))
+                            .tracking(1)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                            .foregroundStyle(Color(red: 0.95, green: 0.88, blue: 0.72).opacity(option == theme ? 0.95 : 0.5))
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(option.title)
+                .accessibilityAddTraits(option == theme ? .isSelected : [])
+                .accessibilityIdentifier("analysis-theme-\(option.rawValue)")
             }
         }
     }

@@ -1,3 +1,4 @@
+import os
 import SceneKit
 import UIKit
 import simd
@@ -21,8 +22,8 @@ final class AnalysisSceneMaterials: @unchecked Sendable {
         let theme = baked.theme
         self.theme = theme
         board = Self.pbr(baked.board, clearCoat: theme.boardClearCoat)
-        frame = Self.pbr(baked.frame, clearCoat: theme == .neroMarble ? 0 : 0.5)
-        table = Self.pbr(baked.table, clearCoat: theme == .tournamentClub ? 0.35 : 0)
+        frame = Self.pbr(baked.frame, clearCoat: theme.frameClearCoat)
+        table = Self.pbr(baked.table, clearCoat: theme.tableClearCoat)
         table.diffuse.wrapS = .repeat
         table.diffuse.wrapT = .repeat
         table.normal.wrapS = .repeat
@@ -81,7 +82,7 @@ final class AnalysisSceneMaterials: @unchecked Sendable {
         }
         if clearCoat > 0 {
             material.clearCoat.contents = NSNumber(value: clearCoat)
-            material.clearCoatRoughness.contents = NSNumber(value: 0.2)   // a soft varnish pool, not a mirror pinpoint
+            material.clearCoatRoughness.contents = NSNumber(value: 0.38)   // a broad varnish sheen, not a hot spot
         }
         material.shaderModifiers = [.surface: roughnessModifier]
         return material
@@ -210,20 +211,33 @@ final class AnalysisLightRig: NSObject, SCNSceneRendererDelegate, @unchecked Sen
     /// How far the lamp swings at full tilt, world units.
     var travel: Float = 3.5
 
+    /// The study lamp's spread and fill. A wide, soft pool rather than a spotlight: the
+    /// bright core covers most of the board and fades gently, and the fill keeps the far
+    /// corners readable.
+    struct LampTuning {
+        static let innerAngle: CGFloat = 70
+        static let outerAngle: CGFloat = 135
+        /// Scales every theme's `lampIntensity`.
+        static let intensityScale: CGFloat = 0.8
+        static let ambientIntensity: CGFloat = 260
+        static let shadowRadius: CGFloat = 8
+        static let shadowOpacity: CGFloat = 0.5
+    }
+
     override init() {
         super.init()
         let light = SCNLight()
         light.type = .spot
         light.temperature = 3200
-        light.intensity = 2300
-        light.spotInnerAngle = 38
-        light.spotOuterAngle = 112
+        light.intensity = 2300 * LampTuning.intensityScale
+        light.spotInnerAngle = LampTuning.innerAngle
+        light.spotOuterAngle = LampTuning.outerAngle
         light.castsShadow = true
         light.shadowMode = .forward
         light.shadowMapSize = CGSize(width: 2048, height: 2048)
         light.shadowSampleCount = 16
-        light.shadowRadius = 5
-        light.shadowColor = UIColor(white: 0, alpha: 0.62)
+        light.shadowRadius = LampTuning.shadowRadius
+        light.shadowColor = UIColor(white: 0, alpha: LampTuning.shadowOpacity)
         light.zNear = 2
         light.zFar = 60
         lamp.light = light
@@ -232,14 +246,14 @@ final class AnalysisLightRig: NSObject, SCNSceneRendererDelegate, @unchecked Sen
         let ambient = SCNLight()
         ambient.type = .ambient
         ambient.color = UIColor(red: 0.55, green: 0.63, blue: 0.80, alpha: 1)
-        ambient.intensity = 140
+        ambient.intensity = LampTuning.ambientIntensity
         fill.light = ambient
         place(LightingUniforms.neutral)
     }
 
     func configure(materials: [SCNMaterial], lampIntensity: CGFloat) {
         lock.withLock { self.materials = materials }
-        lamp.light?.intensity = lampIntensity
+        lamp.light?.intensity = lampIntensity * LampTuning.intensityScale
     }
 
     func setFlipped(_ flipped: Bool) {
@@ -247,8 +261,68 @@ final class AnalysisLightRig: NSObject, SCNSceneRendererDelegate, @unchecked Sen
     }
 
     func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+        measureFrame(at: time)
         place(LightingEngine.shared.uniforms())
         reportSlides(at: time)
+    }
+
+    // MARK: Frame pacing
+
+    private var targetInterval: TimeInterval = 1.0 / 60
+    private var framesSeen = 0
+    private var framesLate = 0
+    // Render thread only.
+    private var lastFrameTime: TimeInterval = 0
+
+    /// The rate the view is asking for, so late frames can be counted against it.
+    func setTargetFrameRate(_ fps: Int) {
+        lock.withLock {
+            targetInterval = 1.0 / Double(max(fps, 1))
+            framesSeen = 0
+            framesLate = 0
+        }
+    }
+
+    /// Frames rendered and frames that missed their slot since the last call.
+    func takeFrameStats() -> (frames: Int, late: Int) {
+        lock.withLock {
+            defer { framesSeen = 0; framesLate = 0 }
+            return (framesSeen, framesLate)
+        }
+    }
+
+    private func measureFrame(at time: TimeInterval) {
+        defer { lastFrameTime = time }
+        let interval = time - lastFrameTime
+        guard lastFrameTime > 0, interval > 0, interval < 0.5 else { return }
+        lock.withLock {
+            framesSeen += 1
+            if interval > targetInterval * 1.5 { framesLate += 1 }
+        }
+        if Self.logFrames { logFrame(interval, at: time) }
+    }
+
+    // Render thread only. Launch with -logFrames YES (e.g. in the Xcode scheme's arguments)
+    // for a frame-pacing line in the console every 2 s.
+    private static let logFrames = UserDefaults.standard.bool(forKey: "logFrames")
+    private static let frameLog = Logger(subsystem: "com.chess360.mobile", category: "frames")
+    private var logStart: TimeInterval = 0
+    private var logIntervals: [TimeInterval] = []
+
+    private func logFrame(_ interval: TimeInterval, at time: TimeInterval) {
+        logIntervals.append(interval)
+        if logStart == 0 { logStart = time }
+        guard time - logStart >= 2 else { return }
+        let sorted = logIntervals.sorted()
+        let average = logIntervals.reduce(0, +) / Double(logIntervals.count)
+        let worst = sorted.last ?? 0
+        let target = lock.withLock { targetInterval }
+        let late = logIntervals.filter { $0 > target * 1.5 }.count
+        let line = String(format: "target %.0f fps · avg %.1f fps · worst %.1f ms · %d/%d late",
+                          1 / target, 1 / average, worst * 1000, late, logIntervals.count)
+        Self.frameLog.notice("[frames] \(line, privacy: .public)")
+        logIntervals.removeAll(keepingCapacity: true)
+        logStart = time
     }
 
     // MARK: Felt slides

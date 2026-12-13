@@ -369,21 +369,18 @@
 		A59F261C26FE44C600F7A5E8 /* MBCSharePlayMessages.swift in Sources */ = {isa = PBXBuildFile; fileRef = A59F261B26FE44C600F7A5E8 /* MBCSharePlayMessages.swift */; };
 		A5CF31A32707D14200815825 /* MBCSharePlayDelegates.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5CF31A22707D14200815825 /* MBCSharePlayDelegates.swift */; };
 		A5CF31A7270D062900815825 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A5CF31A6270D062800815825 /* UserNotifications.framework */; };
-		D71B7D5D19E5D6FC00CB06F5 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29B97324FDCFA39411CA2CEA /* AppKit.framework */; };
-		D73E3F281B5FE9EF002BCF37 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D73E3F271B5FE9EF002BCF37 /* SystemConfiguration.framework */; };
-		D74735DE1AC9A07D00AB3466 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D74735DD1AC9A07D00AB3466 /* CoreFoundation.framework */; };
-		F00000000000000000000003 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 906D2359244F6F800061834A /* Images.xcassets */; };
-		F00000000000000000000004 /* MBCBoardCommon.mm in Sources */ = {isa = PBXBuildFile; fileRef = 905AE4BE2AE842A6008C0719 /* MBCBoardCommon.mm */; };
-		F00000000000000000000005 /* sjeng.ChessEngine in Resources */ = {isa = PBXBuildFile; fileRef = 95844C900A670C1E0068CA82 /* sjeng.ChessEngine */; };
-		B7C100000000000000000011 /* ChessMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000001 /* ChessMobileApp.swift */; };
-		B7C100000000000000000012 /* ChessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000002 /* ChessGame.swift */; };
-		B7C100000000000000000013 /* MobileChessCore.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000003 /* MobileChessCore.mm */; };
-		B7C100000000000000000017 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000007 /* Assets.xcassets */; };
-		B7C100000000000000000018 /* MBCBoard.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000008 /* MBCBoard.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
-		B7C100000000000000000019 /* MBCMoveGenerator.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000009 /* MBCMoveGenerator.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
-		B7C10000000000000000001A /* MBCPlayer.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C10000000000000000000A /* MBCPlayer.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
-		B7C100000000000000000033 /* ChessMobileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000031 /* ChessMobileUITests.swift */; };
-		B7C200000000000000000011 /* WoodenChessBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000001 /* WoodenChessBoard.swift */; };
+		B7C100000000000000000011 /* Mobile/ChessMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000001 /* Mobile/ChessMobileApp.swift */; };
+		B7C100000000000000000012 /* Mobile/ChessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000002 /* Mobile/ChessGame.swift */; };
+		B7C400000000000000000011 /* Mobile/ChessClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000001 /* Mobile/ChessClock.swift */; };
+		B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000002 /* Mobile/ChessClockView.swift */; };
+		B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000003 /* Mobile/TableClockNode.swift */; };
+		B7C100000000000000000013 /* Mobile/MobileChessCore.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000003 /* Mobile/MobileChessCore.mm */; };
+		B7C100000000000000000017 /* Mobile/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000007 /* Mobile/Assets.xcassets */; };
+		B7C100000000000000000018 /* Sources/MBCBoard.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000008 /* Sources/MBCBoard.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		B7C100000000000000000019 /* Sources/MBCMoveGenerator.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000009 /* Sources/MBCMoveGenerator.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		B7C10000000000000000001A /* Sources/MBCPlayer.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C10000000000000000000A /* Sources/MBCPlayer.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
+		B7C100000000000000000033 /* MobileUITests/ChessMobileUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000031 /* MobileUITests/ChessMobileUITests.swift */; };
+		B7C200000000000000000011 /* Mobile/WoodenChessBoard.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000001 /* Mobile/WoodenChessBoard.swift */; };
 		B7C200000000000000000012 /* Meshes in Resources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000002 /* Meshes */; };
 		B7C200000000000000000013 /* Wood in Resources */ = {isa = PBXBuildFile; fileRef = B7C200000000000000000003 /* Wood */; };
 		B7C300000000000000000041 /* Materials.metal in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000001 /* Materials.metal */; };
@@ -393,6 +390,7 @@
 		B7C300000000000000000045 /* AnalysisSceneMaterials.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000005 /* AnalysisSceneMaterials.swift */; };
 		B7C300000000000000000046 /* AnalysisSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000006 /* AnalysisSession.swift */; };
 		B7C300000000000000000047 /* MaterialSurfaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000007 /* MaterialSurfaces.swift */; };
+		B7C300000000000000000048 /* AnalysisScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000008 /* AnalysisScreen.swift */; };
 		B7C300000000000000000049 /* FoleySynth.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000009 /* FoleySynth.swift */; };
 		B7C30000000000000000004A /* TactileSoundEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C30000000000000000000A /* TactileSoundEngine.swift */; };
 		B7C30000000000000000004B /* TactileHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C30000000000000000000B /* TactileHaptics.swift */; };
@@ -404,7 +402,12 @@
 		B7C300000000000000000051 /* XRayTactics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000011 /* XRayTactics.swift */; };
 		B7C300000000000000000052 /* BoardChalkCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000012 /* BoardChalkCanvasView.swift */; };
 		B7C300000000000000000053 /* AnalysisSettingsDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000013 /* AnalysisSettingsDrawer.swift */; };
-		B7C300000000000000000048 /* AnalysisScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000008 /* AnalysisScreen.swift */; };
+		D71B7D5D19E5D6FC00CB06F5 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29B97324FDCFA39411CA2CEA /* AppKit.framework */; };
+		D73E3F281B5FE9EF002BCF37 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D73E3F271B5FE9EF002BCF37 /* SystemConfiguration.framework */; };
+		D74735DE1AC9A07D00AB3466 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D74735DD1AC9A07D00AB3466 /* CoreFoundation.framework */; };
+		F00000000000000000000003 /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 906D2359244F6F800061834A /* Images.xcassets */; };
+		F00000000000000000000004 /* MBCBoardCommon.mm in Sources */ = {isa = PBXBuildFile; fileRef = 905AE4BE2AE842A6008C0719 /* MBCBoardCommon.mm */; };
+		F00000000000000000000005 /* sjeng.ChessEngine in Resources */ = {isa = PBXBuildFile; fileRef = 95844C900A670C1E0068CA82 /* sjeng.ChessEngine */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -626,6 +629,44 @@
 		A59F261B26FE44C600F7A5E8 /* MBCSharePlayMessages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MBCSharePlayMessages.swift; sourceTree = "<group>"; };
 		A5CF31A22707D14200815825 /* MBCSharePlayDelegates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MBCSharePlayDelegates.swift; sourceTree = "<group>"; };
 		A5CF31A6270D062800815825 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
+		B7C100000000000000000001 /* Mobile/ChessMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessMobileApp.swift; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000002 /* Mobile/ChessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessGame.swift; sourceTree = SOURCE_ROOT; };
+		B7C400000000000000000001 /* Mobile/ChessClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClock.swift; sourceTree = SOURCE_ROOT; };
+		B7C400000000000000000002 /* Mobile/ChessClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClockView.swift; sourceTree = SOURCE_ROOT; };
+		B7C400000000000000000003 /* Mobile/TableClockNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/TableClockNode.swift; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000003 /* Mobile/MobileChessCore.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Mobile/MobileChessCore.mm; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000004 /* Mobile/MobileChessCore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Mobile/MobileChessCore.h; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000005 /* Mobile/MobileChess-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Mobile/MobileChess-Bridging-Header.h"; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000006 /* Mobile/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Mobile/Info.plist; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000007 /* Mobile/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Mobile/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000008 /* Sources/MBCBoard.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCBoard.mm; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000009 /* Sources/MBCMoveGenerator.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCMoveGenerator.mm; sourceTree = SOURCE_ROOT; };
+		B7C10000000000000000000A /* Sources/MBCPlayer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCPlayer.mm; sourceTree = SOURCE_ROOT; };
+		B7C10000000000000000000B /* Chess360.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chess360.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7C100000000000000000031 /* MobileUITests/ChessMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileUITests/ChessMobileUITests.swift; sourceTree = SOURCE_ROOT; };
+		B7C100000000000000000032 /* ChessMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChessMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B7C200000000000000000001 /* Mobile/WoodenChessBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/WoodenChessBoard.swift; sourceTree = SOURCE_ROOT; };
+		B7C200000000000000000002 /* Meshes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Meshes; path = Resources/Meshes; sourceTree = SOURCE_ROOT; };
+		B7C200000000000000000003 /* Wood */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Wood; path = Styles/Wood; sourceTree = SOURCE_ROOT; };
+		B7C300000000000000000001 /* Materials.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Materials.metal; sourceTree = "<group>"; };
+		B7C300000000000000000002 /* AnalysisMaterialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisMaterialTheme.swift; sourceTree = "<group>"; };
+		B7C300000000000000000003 /* LightingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightingEngine.swift; sourceTree = "<group>"; };
+		B7C300000000000000000004 /* MaterialBaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialBaker.swift; sourceTree = "<group>"; };
+		B7C300000000000000000005 /* AnalysisSceneMaterials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSceneMaterials.swift; sourceTree = "<group>"; };
+		B7C300000000000000000006 /* AnalysisSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSession.swift; sourceTree = "<group>"; };
+		B7C300000000000000000007 /* MaterialSurfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialSurfaces.swift; sourceTree = "<group>"; };
+		B7C300000000000000000008 /* AnalysisScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisScreen.swift; sourceTree = "<group>"; };
+		B7C300000000000000000009 /* FoleySynth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoleySynth.swift; sourceTree = "<group>"; };
+		B7C30000000000000000000A /* TactileSoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TactileSoundEngine.swift; sourceTree = "<group>"; };
+		B7C30000000000000000000B /* TactileHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TactileHaptics.swift; sourceTree = "<group>"; };
+		B7C30000000000000000000C /* AnalysisFoley.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisFoley.swift; sourceTree = "<group>"; };
+		B7C30000000000000000000D /* AnalysisEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisEvaluator.swift; sourceTree = "<group>"; };
+		B7C30000000000000000000E /* AudioHapticsConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHapticsConfig.swift; sourceTree = "<group>"; };
+		B7C30000000000000000000F /* AnalysisInstruments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisInstruments.swift; sourceTree = "<group>"; };
+		B7C300000000000000000010 /* LeatherScorebookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeatherScorebookView.swift; sourceTree = "<group>"; };
+		B7C300000000000000000011 /* XRayTactics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XRayTactics.swift; sourceTree = "<group>"; };
+		B7C300000000000000000012 /* BoardChalkCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChalkCanvasView.swift; sourceTree = "<group>"; };
+		B7C300000000000000000013 /* AnalysisSettingsDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSettingsDrawer.swift; sourceTree = "<group>"; };
 		CA51FF1E1768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/Board.xib; sourceTree = "<group>"; };
 		CA51FF1F1768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/About.xib; sourceTree = "<group>"; };
 		CA51FF201768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
@@ -664,41 +705,6 @@
 		F5C8AC1102FAB09301AC80B8 /* MBCEngineCommands.l */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.lex; name = MBCEngineCommands.l; path = Sources/MBCEngineCommands.l; sourceTree = "<group>"; };
 		F5C8AC1202FAB09301AC80B8 /* MBCPlayer.h */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.c.h; name = MBCPlayer.h; path = Sources/MBCPlayer.h; sourceTree = "<group>"; };
 		F5C8AC1302FAB09301AC80B8 /* MBCPlayer.mm */ = {isa = PBXFileReference; fileEncoding = 30; lastKnownFileType = sourcecode.cpp.objcpp; name = MBCPlayer.mm; path = Sources/MBCPlayer.mm; sourceTree = "<group>"; };
-		B7C100000000000000000001 /* ChessMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessMobileApp.swift; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000002 /* ChessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessGame.swift; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000003 /* MobileChessCore.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Mobile/MobileChessCore.mm; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000004 /* MobileChessCore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Mobile/MobileChessCore.h; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000005 /* MobileChess-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Mobile/MobileChess-Bridging-Header.h; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000006 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Mobile/Info.plist; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000007 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Mobile/Assets.xcassets; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000008 /* MBCBoard.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCBoard.mm; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000009 /* MBCMoveGenerator.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCMoveGenerator.mm; sourceTree = SOURCE_ROOT; };
-		B7C10000000000000000000A /* MBCPlayer.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Sources/MBCPlayer.mm; sourceTree = SOURCE_ROOT; };
-		B7C10000000000000000000B /* Chess360.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Chess360.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		B7C100000000000000000031 /* ChessMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileUITests/ChessMobileUITests.swift; sourceTree = SOURCE_ROOT; };
-		B7C100000000000000000032 /* ChessMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChessMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		B7C200000000000000000001 /* WoodenChessBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/WoodenChessBoard.swift; sourceTree = SOURCE_ROOT; };
-		B7C200000000000000000002 /* Meshes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Meshes; path = Resources/Meshes; sourceTree = SOURCE_ROOT; };
-		B7C200000000000000000003 /* Wood */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Wood; path = Styles/Wood; sourceTree = SOURCE_ROOT; };
-		B7C300000000000000000001 /* Materials.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Materials.metal; sourceTree = "<group>"; };
-		B7C300000000000000000002 /* AnalysisMaterialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisMaterialTheme.swift; sourceTree = "<group>"; };
-		B7C300000000000000000003 /* LightingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightingEngine.swift; sourceTree = "<group>"; };
-		B7C300000000000000000004 /* MaterialBaker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialBaker.swift; sourceTree = "<group>"; };
-		B7C300000000000000000005 /* AnalysisSceneMaterials.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSceneMaterials.swift; sourceTree = "<group>"; };
-		B7C300000000000000000006 /* AnalysisSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSession.swift; sourceTree = "<group>"; };
-		B7C300000000000000000007 /* MaterialSurfaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MaterialSurfaces.swift; sourceTree = "<group>"; };
-		B7C300000000000000000009 /* FoleySynth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoleySynth.swift; sourceTree = "<group>"; };
-		B7C30000000000000000000A /* TactileSoundEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TactileSoundEngine.swift; sourceTree = "<group>"; };
-		B7C30000000000000000000B /* TactileHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TactileHaptics.swift; sourceTree = "<group>"; };
-		B7C30000000000000000000C /* AnalysisFoley.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisFoley.swift; sourceTree = "<group>"; };
-		B7C30000000000000000000D /* AnalysisEvaluator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisEvaluator.swift; sourceTree = "<group>"; };
-		B7C30000000000000000000E /* AudioHapticsConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioHapticsConfig.swift; sourceTree = "<group>"; };
-		B7C30000000000000000000F /* AnalysisInstruments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisInstruments.swift; sourceTree = "<group>"; };
-		B7C300000000000000000010 /* LeatherScorebookView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeatherScorebookView.swift; sourceTree = "<group>"; };
-		B7C300000000000000000011 /* XRayTactics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XRayTactics.swift; sourceTree = "<group>"; };
-		B7C300000000000000000012 /* BoardChalkCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChalkCanvasView.swift; sourceTree = "<group>"; };
-		B7C300000000000000000013 /* AnalysisSettingsDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSettingsDrawer.swift; sourceTree = "<group>"; };
-		B7C300000000000000000008 /* AnalysisScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -808,6 +814,16 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		209D4DB830CE373600BD0A64 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				B7C100000000000000000008 /* Sources/MBCBoard.mm */,
+				B7C100000000000000000009 /* Sources/MBCMoveGenerator.mm */,
+				B7C10000000000000000000A /* Sources/MBCPlayer.mm */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		29B97314FDCFA39411CA2CEA /* MBChess */ = {
 			isa = PBXGroup;
 			children = (
@@ -821,6 +837,7 @@
 				29B97317FDCFA39411CA2CEA /* Resources */,
 				29B97323FDCFA39411CA2CEA /* Frameworks */,
 				19C28FACFE9D520D11CA2CBB /* Products */,
+				209D4DB830CE373600BD0A64 /* Recovered References */,
 			);
 			name = MBChess;
 			sourceTree = "<group>";
@@ -1169,16 +1186,19 @@
 			isa = PBXGroup;
 			children = (
 				B7C300000000000000000030 /* Analysis */,
-				B7C200000000000000000001 /* WoodenChessBoard.swift */,
+				B7C200000000000000000001 /* Mobile/WoodenChessBoard.swift */,
 				B7C200000000000000000002 /* Meshes */,
 				B7C200000000000000000003 /* Wood */,
-				B7C100000000000000000001 /* ChessMobileApp.swift */,
-				B7C100000000000000000002 /* ChessGame.swift */,
-				B7C100000000000000000003 /* MobileChessCore.mm */,
-				B7C100000000000000000004 /* MobileChessCore.h */,
-				B7C100000000000000000005 /* MobileChess-Bridging-Header.h */,
-				B7C100000000000000000006 /* Info.plist */,
-				B7C100000000000000000007 /* Assets.xcassets */,
+				B7C100000000000000000001 /* Mobile/ChessMobileApp.swift */,
+				B7C100000000000000000002 /* Mobile/ChessGame.swift */,
+				B7C400000000000000000001 /* Mobile/ChessClock.swift */,
+				B7C400000000000000000002 /* Mobile/ChessClockView.swift */,
+				B7C400000000000000000003 /* Mobile/TableClockNode.swift */,
+				B7C100000000000000000003 /* Mobile/MobileChessCore.mm */,
+				B7C100000000000000000004 /* Mobile/MobileChessCore.h */,
+				B7C100000000000000000005 /* Mobile/MobileChess-Bridging-Header.h */,
+				B7C100000000000000000006 /* Mobile/Info.plist */,
+				B7C100000000000000000007 /* Mobile/Assets.xcassets */,
 			);
 			name = "Chess for iOS";
 			sourceTree = "<group>";
@@ -1186,7 +1206,7 @@
 		B7C100000000000000000034 /* Mobile UI Tests */ = {
 			isa = PBXGroup;
 			children = (
-				B7C100000000000000000031 /* ChessMobileUITests.swift */,
+				B7C100000000000000000031 /* MobileUITests/ChessMobileUITests.swift */,
 			);
 			name = "Mobile UI Tests";
 			sourceTree = "<group>";
@@ -1482,8 +1502,10 @@
 				B7C100000000000000000022 /* Resources */,
 				B7C100000000000000000023 /* Frameworks */,
 			);
-			buildRules = ();
-			dependencies = ();
+			buildRules = (
+			);
+			dependencies = (
+			);
 			name = ChessMobile;
 			productName = ChessMobile;
 			productReference = B7C10000000000000000000B /* Chess360.app */;
@@ -1495,7 +1517,8 @@
 			buildPhases = (
 				B7C100000000000000000035 /* Sources */,
 			);
-			buildRules = ();
+			buildRules = (
+			);
 			dependencies = (
 				B7C100000000000000000037 /* PBXTargetDependency */,
 			);
@@ -1524,6 +1547,13 @@
 					};
 					95844C920A670C280068CA82 = {
 						LastSwiftMigration = 1300;
+					};
+					B7C100000000000000000024 = {
+						DevelopmentTeam = 2J7NBJS6R4;
+						ProvisioningStyle = Automatic;
+					};
+					B7C100000000000000000038 = {
+						ProvisioningStyle = Automatic;
 					};
 				};
 			};
@@ -1668,7 +1698,7 @@
 			files = (
 				B7C200000000000000000012 /* Meshes in Resources */,
 				B7C200000000000000000013 /* Wood in Resources */,
-				B7C100000000000000000017 /* Assets.xcassets in Resources */,
+				B7C100000000000000000017 /* Mobile/Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1721,7 +1751,8 @@
 		F00000000000000000000001 /* Generate Opening Books */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (
+			);
 			inputPaths = (
 				"$(BUILT_PRODUCTS_DIR)/sjeng.ChessEngine",
 				"$(SRCROOT)/sjeng/books/build-book",
@@ -1740,7 +1771,8 @@
 		F00000000000000000000002 /* Generate Opening Books */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
-			files = ();
+			files = (
+			);
 			inputPaths = (
 				"$(BUILT_PRODUCTS_DIR)/sjeng.ChessEngine",
 				"$(SRCROOT)/sjeng/books/build-book",
@@ -1889,7 +1921,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B7C200000000000000000011 /* WoodenChessBoard.swift in Sources */,
+				B7C200000000000000000011 /* Mobile/WoodenChessBoard.swift in Sources */,
 				B7C300000000000000000041 /* Materials.metal in Sources */,
 				B7C300000000000000000042 /* AnalysisMaterialTheme.swift in Sources */,
 				B7C300000000000000000043 /* LightingEngine.swift in Sources */,
@@ -1909,12 +1941,15 @@
 				B7C300000000000000000051 /* XRayTactics.swift in Sources */,
 				B7C300000000000000000052 /* BoardChalkCanvasView.swift in Sources */,
 				B7C300000000000000000053 /* AnalysisSettingsDrawer.swift in Sources */,
-				B7C100000000000000000011 /* ChessMobileApp.swift in Sources */,
-				B7C100000000000000000012 /* ChessGame.swift in Sources */,
-				B7C100000000000000000013 /* MobileChessCore.mm in Sources */,
-				B7C100000000000000000018 /* MBCBoard.mm in Sources */,
-				B7C100000000000000000019 /* MBCMoveGenerator.mm in Sources */,
-				B7C10000000000000000001A /* MBCPlayer.mm in Sources */,
+				B7C100000000000000000011 /* Mobile/ChessMobileApp.swift in Sources */,
+				B7C100000000000000000012 /* Mobile/ChessGame.swift in Sources */,
+				B7C400000000000000000011 /* Mobile/ChessClock.swift in Sources */,
+				B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */,
+				B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */,
+				B7C100000000000000000013 /* Mobile/MobileChessCore.mm in Sources */,
+				B7C100000000000000000018 /* Sources/MBCBoard.mm in Sources */,
+				B7C100000000000000000019 /* Sources/MBCMoveGenerator.mm in Sources */,
+				B7C10000000000000000001A /* Sources/MBCPlayer.mm in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1922,7 +1957,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				B7C100000000000000000033 /* ChessMobileUITests.swift in Sources */,
+				B7C100000000000000000033 /* MobileUITests/ChessMobileUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2460,9 +2495,9 @@
 		B7C100000000000000000026 /* Development */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CHESS_OPTIONAL_ASSET_EXCLUSIONS = AppIcon.icon;
 				ARCHS = "$(ARCHS_STANDARD)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CHESS_OPTIONAL_ASSET_EXCLUSIONS = AppIcon.icon;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -2483,6 +2518,7 @@
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "Mobile/MobileChess-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -2493,9 +2529,9 @@
 		B7C100000000000000000027 /* Deployment */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CHESS_OPTIONAL_ASSET_EXCLUSIONS = AppIcon.icon;
 				ARCHS = "$(ARCHS_STANDARD)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CHESS_OPTIONAL_ASSET_EXCLUSIONS = AppIcon.icon;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -2516,6 +2552,7 @@
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "Mobile/MobileChess-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;
@@ -2526,9 +2563,9 @@
 		B7C100000000000000000028 /* Default */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				CHESS_OPTIONAL_ASSET_EXCLUSIONS = AppIcon.icon;
 				ARCHS = "$(ARCHS_STANDARD)";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CHESS_OPTIONAL_ASSET_EXCLUSIONS = AppIcon.icon;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++17";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -2549,6 +2586,7 @@
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
 				SWIFT_OBJC_BRIDGING_HEADER = "Mobile/MobileChess-Bridging-Header.h";
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_VERSION = 5.0;

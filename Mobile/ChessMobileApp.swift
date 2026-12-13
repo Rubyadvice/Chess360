@@ -59,43 +59,20 @@ struct ChessScreen: View {
     @State private var showResign = false
     @State private var showDraw = false
     @State private var analysis: AnalysisLaunch?
+    @AppStorage("ChessMobile.analysisTheme") private var tableTheme: AnalysisMaterialTheme = .classicStudy
+    @ObservedObject private var library = MaterialLibrary.shared
+    @State private var cameraRequest = CameraRequest()
+    @StateObject private var clock = ChessClock()
+    @State private var showClockSettings = false
 
     var body: some View {
-        GeometryReader { geometry in
-            let width = geometry.size.width
-            let height = geometry.size.height
-            let sideBySide = width >= 770 || (width >= 620 && height < 530)
-            VStack(spacing: 0) {
-                header(compact: height < 520)
-                ScrollView {
-                    if sideBySide {
-                        let boardSize = max(240, min(690, width - 320, height - 122 - (game.variant == .crazyhouse ? 114 : 0)))
-                        HStack(alignment: .top, spacing: width >= 900 ? 36 : 20) {
-                            boardColumn(size: boardSize, showStatus: false)
-                                .frame(width: boardSize)
-                            sidebar
-                                .frame(minWidth: 230, idealWidth: 300, maxWidth: 340)
-                        }
-                        .frame(maxWidth: 1120)
-                        .padding(.horizontal, 24)
-                        .padding(.vertical, 20)
-                    } else {
-                        let boardSize = min(660, width - 32)
-                        VStack(spacing: 16) {
-                            boardColumn(size: boardSize, showStatus: true)
-                            actionBar
-                            recentMoves
-                        }
-                        .frame(width: boardSize)
-                        .padding(.vertical, 14)
-                    }
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.top)
-                .frame(maxWidth: .infinity)
+        Group {
+            if woodenBoard {
+                tabletop
+            } else {
+                classicLayout.background(screenColor.ignoresSafeArea())
             }
         }
-        .background(screenColor.ignoresSafeArea())
         .preferredColorScheme(.dark)
         .tint(accent)
         .sheet(isPresented: $showNew) {
@@ -105,6 +82,7 @@ struct ChessScreen: View {
             }
         }
         .sheet(isPresented: $showSettings) { settingsSheet }
+        .sheet(isPresented: $showClockSettings) { ChessClockSettingsSheet(clock: clock) }
         .fullScreenCover(item: $analysis, onDismiss: { game.activate() }) { launch in
             AnalysisScreen(launch: launch)
         }
@@ -157,10 +135,306 @@ struct ChessScreen: View {
         .onAppear {
             flipped = game.players == .computerWhite
             game.activate()
+            clock.onFlag = { [weak g = game] side in g?.loseOnTime(white: side == .white) }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { game.activate() }
-            if phase == .background { game.suspend() }
+            if phase == .background {
+                game.suspend()
+                clock.pause()
+            }
+        }
+        // The board presses the clock: each move made stops the mover's time.
+        .onChange(of: game.labels.count) { old, new in syncClock(from: old, to: new) }
+        .onChange(of: game.gameID) { _, _ in clock.reset() }
+        .onChange(of: game.gameOver) { _, over in if over { clock.stop() } }
+        .onChange(of: clock.enabled) { _, on in if !on { clock.reset() } }
+        .onChange(of: woodenBoard) { _, _ in clock.reset() }
+    }
+
+    /// The flat, app-style layout used with the 2D board.
+    private var classicLayout: some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            let height = geometry.size.height
+            let sideBySide = width >= 770 || (width >= 620 && height < 530)
+            VStack(spacing: 0) {
+                header(compact: height < 520)
+                ScrollView {
+                    if sideBySide {
+                        let boardSize = max(240, min(690, width - 320, height - 122 - (game.variant == .crazyhouse ? 114 : 0)))
+                        HStack(alignment: .top, spacing: width >= 900 ? 36 : 20) {
+                            boardColumn(size: boardSize, showStatus: false)
+                                .frame(width: boardSize)
+                            sidebar
+                                .frame(minWidth: 230, idealWidth: 300, maxWidth: 340)
+                        }
+                        .frame(maxWidth: 1120)
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 20)
+                    } else {
+                        let boardSize = min(660, width - 32)
+                        VStack(spacing: 16) {
+                            boardColumn(size: boardSize, showStatus: true)
+                            actionBar
+                            recentMoves
+                        }
+                        .frame(width: boardSize)
+                        .padding(.vertical, 14)
+                    }
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .defaultScrollAnchor(.top)
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    // MARK: Tabletop
+
+    /// The 3D board on the lamp-lit study table, with brass controls. Analysis Mode adds the
+    /// scorebook and instruments on top of the same table.
+    private var tabletop: some View {
+        GeometryReader { geometry in
+            let insets = geometry.safeAreaInsets
+            let fullSize = CGSize(width: geometry.size.width + insets.leading + insets.trailing,
+                                  height: geometry.size.height + insets.top + insets.bottom)
+            let layout = AnalysisLayout(size: fullSize, insets: insets, showsBook: false)
+            ZStack(alignment: .topLeading) {
+                GameTableBoardView(game: game, flipped: flipped, coordinates: coordinates,
+                                   baked: library.baked, boardRect: layout.board,
+                                   cameraRequest: cameraRequest,
+                                   clock: clock.enabled ? clock : nil,
+                                   openClockSettings: { showClockSettings = true })
+
+                if library.baked?.theme != tableTheme {
+                    BrassPlate {
+                        Label("Preparing \(tableTheme.title)…", systemImage: "hourglass")
+                            .font(.system(.subheadline, design: .serif).weight(.semibold))
+                    }
+                    .position(x: layout.board.midX, y: layout.board.midY)
+                    .transition(.opacity)
+                }
+
+                tableHeader
+                    .frame(width: layout.header.width, height: layout.header.height)
+                    .position(x: layout.header.midX, y: layout.header.midY)
+
+                ScrollView {
+                    tablePanel(layout.style)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 4)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .frame(width: layout.panel.width, height: layout.panel.height)
+                .position(x: layout.panel.midX, y: layout.panel.midY)
+            }
+            .frame(width: fullSize.width, height: fullSize.height)
+            .ignoresSafeArea()
+            .environment(\.lampSpace, fullSize)
+            .onChange(of: geometry.size) { _, _ in LightingEngine.shared.refreshOrientation() }
+        }
+        .background(Color(tableTheme.backdrop).ignoresSafeArea())
+        .animation(.easeOut(duration: 0.25), value: library.baked?.theme)
+        .onAppear(perform: startTable)
+        .onDisappear(perform: stopTable)
+        .onChange(of: tableTheme) { _, _ in applyTableTheme() }
+    }
+
+    private func startTable() {
+        LightingEngine.shared.start()
+        AnalysisFoley.shared.start(theme: tableTheme)
+        AnalysisFoley.shared.configure(AudioHapticsSettings.shared.config)
+        applyTableTheme()
+    }
+
+    private func stopTable() {
+        LightingEngine.shared.stop()
+        AnalysisFoley.shared.stop()
+    }
+
+    private func applyTableTheme() {
+        library.prepare(tableTheme)
+        AnalysisFoley.shared.setTheme(tableTheme)
+        LightingEngine.shared.setMaterialTuning(roughnessScale: tableTheme.roughnessScale, patina: tableTheme.patinaAmount)
+    }
+
+    private var tableHeader: some View {
+        ZStack {
+            BrassPlate {
+                VStack(spacing: 0) {
+                    Text("CHESS360")
+                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .tracking(2.5)
+                    Text(tableTheme.subtitle)
+                        .font(.system(size: 10, weight: .medium, design: .serif).italic())
+                        .lineLimit(1)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Menu { menuItems } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 24, height: 20)
+            }
+            .menuStyle(.button)
+            .buttonStyle(BrassButtonStyle())
+            .accessibilityLabel("Game menu")
+            .accessibilityIdentifier("game-menu")
+            .frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private func tablePanel(_ style: AnalysisLayout.Style) -> some View {
+        VStack(spacing: 12) {
+            tableStatus
+            if game.variant == .crazyhouse {
+                reserveRow(white: !flipped)
+                reserveRow(white: flipped)
+            }
+            tableActions(oneRow: style == .stacked)
+            tableHistory
+            CameraViewControl { cameraRequest.send($0) }
+            if style == .tabletop {
+                ThemeSelectorKnob(theme: $tableTheme, pan: -0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .padding(.horizontal, 4)
+        .frame(maxWidth: 560)
+    }
+
+    private var tableStatus: some View {
+        BrassPlate {
+            VStack(spacing: 3) {
+                Text("\(game.variant.title) · \(game.players.title)".uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .serif))
+                    .tracking(1.2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                HStack(spacing: 7) {
+                    Circle()
+                        .fill(game.gameOver ? accent : game.whiteToMove ? .white : .black)
+                        .overlay { Circle().strokeBorder(.black.opacity(0.55), lineWidth: 1) }
+                        .frame(width: 11, height: 11)
+                        .accessibilityHidden(true)
+                    Text(game.status)
+                        .font(.system(size: 18, weight: .semibold, design: .serif))
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.7)
+                        .accessibilityIdentifier("game-status")
+                    if game.thinking { ProgressView().controlSize(.small).tint(.black) }
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    /// Portrait: every control on one row. The rails: a 2-up grid with Analyze full width below.
+    @ViewBuilder
+    private func tableActions(oneRow: Bool) -> some View {
+        let showsPause = !game.gameOver && (!game.isHumanTurn || game.players == .twoComputers)
+        let count = 4 + (showsPause ? 1 : 0) + (oneRow ? 1 : 0)
+        VStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: oneRow ? count : 2), spacing: 8) {
+                tableAction("Undo", "arrow.uturn.backward", enabled: game.canUndo, id: "undo") { game.undo() }
+                    .keyboardShortcut("z", modifiers: .command)
+                tableAction("Hint", "lightbulb", enabled: game.canHint, id: "hint") { game.requestHint() }
+                tableAction("Flip", "arrow.up.arrow.down", id: "flip") { flipped.toggle() }
+                tableAction("New", "plus", id: "new-game") { showNew = true }
+                if showsPause {
+                    tableAction(game.computerPaused ? "Resume" : "Pause", game.computerPaused ? "play.fill" : "pause.fill",
+                                id: "pause") { game.toggleComputer() }
+                }
+                if oneRow { tableAction("Analyze", "scope", id: "analyze") { openAnalysis() } }
+            }
+            if !oneRow {
+                Button { openAnalysis() } label: {
+                    Label("Analyze Game", systemImage: "scope")
+                        .font(.system(size: 14, weight: .semibold, design: .serif))
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(BrassButtonStyle())
+                .accessibilityIdentifier("analyze")
+            }
+        }
+    }
+
+    private func tableAction(_ title: String, _ icon: String, enabled: Bool = true, id: String,
+                             perform: @escaping () -> Void) -> some View {
+        Button(action: perform) {
+            VStack(spacing: 3) {
+                Image(systemName: icon).font(.system(size: 15, weight: .bold))
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold, design: .serif))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(BrassButtonStyle())
+        .disabled(!enabled)
+        .accessibilityLabel(title)
+        .accessibilityIdentifier(id)
+    }
+
+    private var tableHistory: some View {
+        Button { showHistory = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "list.number")
+                Text("Moves").font(.system(size: 13, weight: .semibold, design: .serif))
+                Spacer(minLength: 4)
+                if let recent = game.labels.last {
+                    Text(recent).font(.system(size: 13, design: .monospaced)).lineLimit(1)
+                }
+                Image(systemName: "chevron.right").font(.caption2.weight(.bold))
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(BrassButtonStyle())
+        .accessibilityIdentifier("move-history")
+    }
+
+    /// The clock lives on the 3D table; elsewhere it stays out of the game.
+    private var clockActive: Bool { woodenBoard && clock.enabled }
+
+    private func syncClock(from old: Int, to new: Int) {
+        guard clockActive else { return }
+        if new == old + 1 {
+            // The side that just moved is the one not to move now.
+            clock.press(game.whiteToMove ? .black : .white)
+        } else if new == 0 {
+            clock.reset()
+        } else if new < old {
+            clock.takeBack(plies: old - new, sideToMove: game.whiteToMove ? .white : .black)
+        } else {
+            clock.reset()
+        }
+    }
+
+    @ViewBuilder
+    private var menuItems: some View {
+        Button("New Game", systemImage: "plus.square") { showNew = true }
+            .keyboardShortcut("n")
+        Button("Open Saved Game", systemImage: "folder") { showImport = true }
+            .keyboardShortcut("o")
+        Button("Save Game", systemImage: "square.and.arrow.down") { export(ChessTransfer.gameType) }
+            .keyboardShortcut("s")
+        Button("Export PGN", systemImage: "square.and.arrow.up") { export(ChessTransfer.pgnType) }
+        Divider()
+        Button("Analyze Game", systemImage: "scope") { openAnalysis() }
+            .keyboardShortcut("a", modifiers: [.command, .shift])
+        Button("Settings", systemImage: "gearshape") { showSettings = true }
+        if woodenBoard {
+            Button("Chess Clock", systemImage: "timer") { showClockSettings = true }
+        }
+        if !game.gameOver && game.isHumanTurn {
+            Divider()
+            if game.players == .twoPlayers {
+                Button("Agree to Draw", systemImage: "equal") { showDraw = true }
+            }
+            Button("Resign", systemImage: "flag", role: .destructive) { showResign = true }
         }
     }
 
@@ -175,24 +449,7 @@ struct ChessScreen: View {
                 .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
-                Button("New Game", systemImage: "plus.square") { showNew = true }
-                    .keyboardShortcut("n")
-                Button("Open Saved Game", systemImage: "folder") { showImport = true }
-                    .keyboardShortcut("o")
-                Button("Save Game", systemImage: "square.and.arrow.down") { export(ChessTransfer.gameType) }
-                    .keyboardShortcut("s")
-                Button("Export PGN", systemImage: "square.and.arrow.up") { export(ChessTransfer.pgnType) }
-                Divider()
-                Button("Analyze Game", systemImage: "scope") { openAnalysis() }
-                    .keyboardShortcut("a", modifiers: [.command, .shift])
-                Button("Settings", systemImage: "gearshape") { showSettings = true }
-                if !game.gameOver && game.isHumanTurn {
-                    Divider()
-                    if game.players == .twoPlayers {
-                        Button("Agree to Draw", systemImage: "equal") { showDraw = true }
-                    }
-                    Button("Resign", systemImage: "flag", role: .destructive) { showResign = true }
-                }
+                menuItems
             } label: {
                 Image(systemName: "ellipsis")
                     .font(.title3.weight(.semibold))

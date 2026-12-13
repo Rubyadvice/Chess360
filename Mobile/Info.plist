@@ -42,7 +42,11 @@
             <dict><key>public.filename-extension</key><array><string>pgn</string></array></dict>
         </dict>
     </array>
-    <key>UILaunchScreen</key><dict/>
+    <key>UIStatusBarStyle</key>
+    <string>UIStatusBarStyleLightContent</string>
+    <key>UIUserInterfaceStyle</key>
+    <string>Dark</string>
+    <key>UILaunchScreen</key><dict><key>UIColorName</key><string>LaunchBackground</string></dict>
     <key>UISupportedInterfaceOrientations</key>
     <array>
         <string>UIInterfaceOrientationPortrait</string>
