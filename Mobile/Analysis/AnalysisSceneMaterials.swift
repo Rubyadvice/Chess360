@@ -21,7 +21,9 @@ final class AnalysisSceneMaterials: @unchecked Sendable {
     init(_ baked: BakedTheme) {
         let theme = baked.theme
         self.theme = theme
-        board = Self.pbr(baked.board, clearCoat: theme.boardClearCoat)
+        // The board's varnish is kept subtle: the lamp's reflection should be felt, not glare.
+        board = Self.pbr(baked.board, clearCoat: theme.boardClearCoat * AnalysisLightRig.LampTuning.boardCoatScale,
+                         coatRoughness: AnalysisLightRig.LampTuning.boardCoatRoughness)
         frame = Self.pbr(baked.frame, clearCoat: theme.frameClearCoat)
         table = Self.pbr(baked.table, clearCoat: theme.tableClearCoat)
         table.diffuse.wrapS = .repeat
@@ -69,7 +71,7 @@ final class AnalysisSceneMaterials: @unchecked Sendable {
 
     // MARK: Builders
 
-    private static func pbr(_ set: BakedSurfaceSet, clearCoat: Float) -> SCNMaterial {
+    private static func pbr(_ set: BakedSurfaceSet, clearCoat: Float, coatRoughness: Float = 0.38) -> SCNMaterial {
         let material = SCNMaterial()
         material.lightingModel = .physicallyBased
         material.diffuse.contents = set.albedo
@@ -82,7 +84,7 @@ final class AnalysisSceneMaterials: @unchecked Sendable {
         }
         if clearCoat > 0 {
             material.clearCoat.contents = NSNumber(value: clearCoat)
-            material.clearCoatRoughness.contents = NSNumber(value: 0.38)   // a broad varnish sheen, not a hot spot
+            material.clearCoatRoughness.contents = NSNumber(value: coatRoughness)   // a broad varnish sheen, not a hot spot
         }
         material.shaderModifiers = [.surface: roughnessModifier]
         return material
@@ -218,8 +220,12 @@ final class AnalysisLightRig: NSObject, SCNSceneRendererDelegate, @unchecked Sen
         static let innerAngle: CGFloat = 70
         static let outerAngle: CGFloat = 135
         /// Scales every theme's `lampIntensity`.
-        static let intensityScale: CGFloat = 0.8
-        static let ambientIntensity: CGFloat = 260
+        static let intensityScale: CGFloat = 0.66
+        /// Scales every theme's board varnish, and how widely its highlight spreads (rougher
+        /// is broader and dimmer).
+        static let boardCoatScale: Float = 0.45
+        static let boardCoatRoughness: Float = 0.6
+        static let ambientIntensity: CGFloat = 320
         static let shadowRadius: CGFloat = 8
         static let shadowOpacity: CGFloat = 0.5
     }

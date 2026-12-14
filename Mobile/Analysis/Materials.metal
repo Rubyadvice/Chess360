@@ -474,7 +474,7 @@ inline float sdRoundRect(float2 p, float2 halfSize, float radius) {
 /// with bronze patina in the grooves, and a bevelled rim.
 /// style = (mode: 0 linear plate / 1 radial dial, knurl pitch in points (0 = none), patina, roughness)
 [[ stitchable ]] half4 brushedBrass(float2 position, half4 color, float4 bounds,
-                                    float3 lampPos, float3 lampColor, float3 ambient, float4 style) {
+                                    float3 lampPos, float3 lampColor, float3 ambient, float4 style, float shine) {
     if (color.a < 0.002h)
         return color;
     float2 local = position - bounds.xy;
@@ -540,9 +540,13 @@ inline float sdRoundRect(float2 p, float2 halfSize, float radius) {
     half3 lamp = half3(lampColor) * lit::lampFalloff(position, lampPos);
     half3 amb = half3(ambient);
     half spec = half(min(D * lit::smith(NdotV, NdotL, alpha) / max(4.0 * NdotV * NdotL, 1e-3) * NdotL, 40.0));
-    half3 result = F * spec * lamp;
-    result += lit::environment(reflect(-V, N), L, lamp, amb) * F * half(1.0 - roughness * 0.5);
+    // `shine` 0…1 scales the lamp's highlight and the room's reflection; the brass's own tone
+    // makes up some of the light it loses, so a matte plate still reads as brass.
+    half s = half(saturate(shine));
+    half3 result = F * spec * lamp * s;
+    result += lit::environment(reflect(-V, N), L, lamp, amb) * F * half(1.0 - roughness * 0.5) * (0.35h + 0.65h * s);
     result += f0 * amb * 0.6h + f0 * lamp * half(NdotL) * 0.08h;
+    result += f0 * (amb * 0.5h + lamp * 0.12h) * (1.0h - s);
     return half4(lit::toDisplay(result) * color.a, color.a);
 }
 

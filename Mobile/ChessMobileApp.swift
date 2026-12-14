@@ -218,6 +218,8 @@ struct ChessScreen: View {
                 }
 
                 tableHeader
+                    // Satin brass up here: the lamp's glint is only just there.
+                    .environment(\.brassShine, 0.15)
                     .frame(width: layout.header.width, height: layout.header.height)
                     .position(x: layout.header.midX, y: layout.header.midY)
 

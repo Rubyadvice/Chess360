@@ -154,11 +154,13 @@ struct BrassSurface<S: Shape>: View {
     var finish: BrassFinish = .plate
     var roughness: Float = 0.32
     @Environment(\.lampSpace) private var space
+    @Environment(\.brassShine) private var shine
 
     var body: some View {
         let space = space
         let finish = finish
         let roughness = roughness
+        let shine = shine
         LitTimeline { uniforms in
             shape.fill(.white)
                 .visualEffect { content, proxy in
@@ -168,7 +170,8 @@ struct BrassSurface<S: Shape>: View {
                             uniforms.lampArgument(space: space, frame: proxy.frame(in: .global)),
                             uniforms.lampColorArgument, uniforms.ambientArgument,
                             .float4(finish.mode, finish.knurl, CGFloat(uniforms.patinaAmount),
-                                    CGFloat(roughness * uniforms.roughnessScale))))
+                                    CGFloat(roughness * uniforms.roughnessScale)),
+                            .float(shine)))
                 }
         }
     }
@@ -286,6 +289,19 @@ private struct GoldLeafModifier: ViewModifier {
 }
 
 // MARK: - Brass controls
+
+private struct BrassShineKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 1
+}
+
+extension EnvironmentValues {
+    /// How strongly brass catches the lamp: 1 is polished, near 0 is a satin plate whose
+    /// highlight is barely there.
+    var brassShine: CGFloat {
+        get { self[BrassShineKey.self] }
+        set { self[BrassShineKey.self] = newValue }
+    }
+}
 
 /// A brass push-plate. Phase 3 adds the spring-latch sound and haptics.
 struct BrassButtonStyle: ButtonStyle {

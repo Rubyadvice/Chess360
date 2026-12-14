@@ -1516,7 +1516,7 @@ extension WoodenBoardScene {
         let rotation = Float(gesture.rotation)
         gesture.rotation = 0
         guard !threeFingersDown(gesture) else { return }
-        cameraGesture(gesture) { pose in pose.yaw -= rotation }
+        cameraGesture(gesture) { pose in pose.yaw += rotation }
     }
 
     @objc private func resetTapped(_ gesture: UITapGestureRecognizer) {
