@@ -443,10 +443,12 @@ enum TouchFeedback {
     private static let light = UIImpactFeedbackGenerator(style: .light)
     private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
     private static let notice = UINotificationFeedbackGenerator()
+    private static let ticker = UISelectionFeedbackGenerator()
 
     /// Call when a touch begins, so the feedback that follows is immediate.
     static func prepare() {
         light.prepare()
+        ticker.prepare()
         rigid.prepare()
     }
 
@@ -460,6 +462,12 @@ enum TouchFeedback {
     static func thunk(_ intensity: CGFloat) {
         rigid.impactOccurred(intensity: intensity)
         rigid.prepare()
+    }
+
+    /// The faint tick of the drop shadow moving to another square.
+    static func selection() {
+        ticker.selectionChanged()
+        ticker.prepare()
     }
 
     static func warning() {

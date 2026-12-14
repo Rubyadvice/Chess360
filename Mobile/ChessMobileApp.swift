@@ -64,6 +64,7 @@ struct ChessScreen: View {
     @State private var cameraRequest = CameraRequest()
     @StateObject private var clock = ChessClock()
     @State private var showClockSettings = false
+    @State private var showControls = false
 
     var body: some View {
         Group {
@@ -199,7 +200,7 @@ struct ChessScreen: View {
             let insets = geometry.safeAreaInsets
             let fullSize = CGSize(width: geometry.size.width + insets.leading + insets.trailing,
                                   height: geometry.size.height + insets.top + insets.bottom)
-            let layout = AnalysisLayout(size: fullSize, insets: insets, showsBook: false)
+            let layout = TableLayout(size: fullSize, insets: insets, reserves: game.variant == .crazyhouse)
             ZStack(alignment: .topLeading) {
                 GameTableBoardView(game: game, flipped: flipped, coordinates: coordinates,
                                    baked: library.baked, boardRect: layout.board,
@@ -220,14 +221,14 @@ struct ChessScreen: View {
                     .frame(width: layout.header.width, height: layout.header.height)
                     .position(x: layout.header.midX, y: layout.header.midY)
 
-                ScrollView {
-                    tablePanel(layout.style)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
+                if let reserves = layout.reserves {
+                    VStack(spacing: 6) {
+                        reserveRow(white: !flipped)
+                        reserveRow(white: flipped)
+                    }
+                    .frame(width: reserves.width)
+                    .position(x: reserves.midX, y: reserves.midY)
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .frame(width: layout.panel.width, height: layout.panel.height)
-                .position(x: layout.panel.midX, y: layout.panel.midY)
             }
             .frame(width: fullSize.width, height: fullSize.height)
             .ignoresSafeArea()
@@ -259,20 +260,77 @@ struct ChessScreen: View {
         LightingEngine.shared.setMaterialTuning(roughnessScale: tableTheme.roughnessScale, patina: tableTheme.patinaAmount)
     }
 
+    /// The only controls left on the table: Undo and the table style on the left, the status
+    /// plaque in the middle, everything else behind Controls and the game menu on the right.
     private var tableHeader: some View {
-        ZStack {
+        HStack(spacing: 8) {
+            Button { game.undo() } label: {
+                Image(systemName: "arrow.uturn.backward")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 24, height: 20)
+            }
+            .buttonStyle(BrassButtonStyle())
+            .disabled(!game.canUndo)
+            .keyboardShortcut("z", modifiers: .command)
+            .accessibilityLabel("Undo")
+            .accessibilityIdentifier("undo")
+
+            Menu {
+                Picker("Table Style", selection: $tableTheme) {
+                    ForEach(AnalysisMaterialTheme.allCases) { theme in
+                        Text(theme.title).tag(theme)
+                    }
+                }
+            } label: {
+                Image(systemName: "paintpalette")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 24, height: 20)
+            }
+            .menuStyle(.button)
+            .buttonStyle(BrassButtonStyle())
+            .accessibilityLabel("Table style")
+            .accessibilityValue(tableTheme.title)
+            .accessibilityIdentifier("table-style")
+
             BrassPlate {
-                VStack(spacing: 0) {
+                VStack(spacing: 1) {
                     Text("CHESS360")
-                        .font(.system(size: 13, weight: .bold, design: .serif))
+                        .font(.system(size: 12, weight: .bold, design: .serif))
                         .tracking(2.5)
-                    Text(tableTheme.subtitle)
-                        .font(.system(size: 10, weight: .medium, design: .serif).italic())
-                        .lineLimit(1)
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(game.gameOver ? accent : game.whiteToMove ? .white : .black)
+                            .overlay { Circle().strokeBorder(.black.opacity(0.55), lineWidth: 1) }
+                            .frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
+                        Text(game.status)
+                            .font(.system(size: 11, weight: .semibold, design: .serif).italic())
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
+                            .accessibilityIdentifier("game-status")
+                        if game.thinking { ProgressView().controlSize(.mini).tint(.black) }
+                    }
                 }
             }
+            .frame(maxWidth: 300)
+            .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+
+            Button { showControls = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 16, weight: .bold))
+                    .frame(width: 24, height: 20)
+            }
+            .buttonStyle(BrassButtonStyle())
+            .accessibilityLabel("Game controls")
+            .accessibilityIdentifier("game-controls")
+            .popover(isPresented: $showControls, arrowEdge: .top) {
+                tableControls
+                    .presentationCompactAdaptation(.popover)
+                    .presentationBackground(Color(white: 0.11))
+            }
+
             Menu { menuItems } label: {
                 Image(systemName: "ellipsis")
                     .font(.system(size: 16, weight: .bold))
@@ -282,27 +340,31 @@ struct ChessScreen: View {
             .buttonStyle(BrassButtonStyle())
             .accessibilityLabel("Game menu")
             .accessibilityIdentifier("game-menu")
-            .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
-    private func tablePanel(_ style: AnalysisLayout.Style) -> some View {
-        VStack(spacing: 12) {
-            tableStatus
-            if game.variant == .crazyhouse {
-                reserveRow(white: !flipped)
-                reserveRow(white: flipped)
+    /// Everything tucked away behind the Controls button.
+    private var tableControls: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                tableStatus
+                tableActions
+                tableHistory
+                CameraViewControl { cameraRequest.send($0) }
             }
-            tableActions(oneRow: style == .stacked)
-            tableHistory
-            CameraViewControl { cameraRequest.send($0) }
-            if style == .tabletop {
-                ThemeSelectorKnob(theme: $tableTheme, pan: -0.7)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
+            .padding(14)
         }
-        .padding(.horizontal, 4)
-        .frame(maxWidth: 560)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(width: 320)
+        .frame(maxHeight: 520)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Closes the controls before acting, so a sheet the action opens isn't refused while the
+    /// popover is still on screen.
+    private func fromControls(_ action: @escaping () -> Void) {
+        showControls = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: action)
     }
 
     private var tableStatus: some View {
@@ -331,33 +393,28 @@ struct ChessScreen: View {
         }
     }
 
-    /// Portrait: every control on one row. The rails: a 2-up grid with Analyze full width below.
-    @ViewBuilder
-    private func tableActions(oneRow: Bool) -> some View {
+    private var tableActions: some View {
         let showsPause = !game.gameOver && (!game.isHumanTurn || game.players == .twoComputers)
-        let count = 4 + (showsPause ? 1 : 0) + (oneRow ? 1 : 0)
-        VStack(spacing: 8) {
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: oneRow ? count : 2), spacing: 8) {
-                tableAction("Undo", "arrow.uturn.backward", enabled: game.canUndo, id: "undo") { game.undo() }
-                    .keyboardShortcut("z", modifiers: .command)
-                tableAction("Hint", "lightbulb", enabled: game.canHint, id: "hint") { game.requestHint() }
+        return VStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
+                tableAction("Hint", "lightbulb", enabled: game.canHint, id: "hint") {
+                    game.requestHint()
+                    showControls = false
+                }
                 tableAction("Flip", "arrow.up.arrow.down", id: "flip") { flipped.toggle() }
-                tableAction("New", "plus", id: "new-game") { showNew = true }
+                tableAction("New", "plus", id: "new-game") { fromControls { showNew = true } }
                 if showsPause {
                     tableAction(game.computerPaused ? "Resume" : "Pause", game.computerPaused ? "play.fill" : "pause.fill",
                                 id: "pause") { game.toggleComputer() }
                 }
-                if oneRow { tableAction("Analyze", "scope", id: "analyze") { openAnalysis() } }
             }
-            if !oneRow {
-                Button { openAnalysis() } label: {
-                    Label("Analyze Game", systemImage: "scope")
-                        .font(.system(size: 14, weight: .semibold, design: .serif))
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(BrassButtonStyle())
-                .accessibilityIdentifier("analyze")
+            Button { fromControls { openAnalysis() } } label: {
+                Label("Analyze Game", systemImage: "scope")
+                    .font(.system(size: 14, weight: .semibold, design: .serif))
+                    .frame(maxWidth: .infinity)
             }
+            .buttonStyle(BrassButtonStyle())
+            .accessibilityIdentifier("analyze")
         }
     }
 
@@ -380,7 +437,7 @@ struct ChessScreen: View {
     }
 
     private var tableHistory: some View {
-        Button { showHistory = true } label: {
+        Button { fromControls { showHistory = true } } label: {
             HStack(spacing: 8) {
                 Image(systemName: "list.number")
                 Text("Moves").font(.system(size: 13, weight: .semibold, design: .serif))
@@ -852,5 +909,29 @@ struct NewGameSheet: View {
                 }
             }
         }
+    }
+}
+
+/// The game table: a slim header across the top and the board everywhere else.
+struct TableLayout {
+    let header: CGRect
+    let board: CGRect
+    /// Crazyhouse reserves, along the bottom.
+    let reserves: CGRect?
+
+    init(size: CGSize, insets: EdgeInsets, reserves showsReserves: Bool) {
+        let margin: CGFloat = 12
+        let safe = CGRect(x: insets.leading, y: insets.top,
+                          width: max(size.width - insets.leading - insets.trailing, 1),
+                          height: max(size.height - insets.top - insets.bottom, 1))
+        header = CGRect(x: safe.minX + margin, y: safe.minY + 8, width: safe.width - margin * 2, height: 48)
+        let reserveHeight: CGFloat = showsReserves ? 88 : 0
+        reserves = showsReserves
+            ? CGRect(x: safe.midX - min(safe.width - margin * 2, 560) / 2, y: safe.maxY - reserveHeight - 6,
+                     width: min(safe.width - margin * 2, 560), height: reserveHeight)
+            : nil
+        let top = header.maxY + 4
+        board = CGRect(x: safe.minX + 4, y: top, width: safe.width - 8,
+                       height: max(safe.maxY - top - reserveHeight - 8, 120))
     }
 }

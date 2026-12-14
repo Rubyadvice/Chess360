@@ -245,6 +245,16 @@ final class ChessGame: ObservableObject {
         }
     }
 
+    /// Legal board moves (not drops) by source square, while the player may move.
+    var moveTargets: [Int: Set<Int>] {
+        guard canInteract else { return [:] }
+        var targets: [Int: Set<Int>] = [:]
+        for move in legal {
+            if let source = move.source { targets[source, default: []].insert(move.destination) }
+        }
+        return targets
+    }
+
     /// Whether the player may pick up the piece on `square` right now.
     func canPickUp(_ square: Int) -> Bool {
         canInteract && ChessPiece(squares[square])?.white == whiteToMove

@@ -539,6 +539,7 @@ struct GameTableBoardView: UIViewRepresentable {
         view.onTap = { game.tap($0) }
         view.onDrag = { game.drag(from: $0, to: $1) }
         view.canGrab = { game.canPickUp($0) }
+        view.predictsMoves = true
         view.boardRect = boardRect
         if context.coordinator.cameraRequestID != cameraRequest.id {
             context.coordinator.cameraRequestID = cameraRequest.id
@@ -573,6 +574,7 @@ struct CameraViewControl: View {
                 button("Side", "rectangle.split.1x2", .side, hint: "Level with the board")
                 button("Standard", "camera.metering.center.weighted", .standard, hint: "The default view")
                 button("Top", "square.grid.3x3", .top, hint: "Straight down onto the board")
+                button("Board", "viewfinder", .board, hint: "A close view centred on the board")
             }
             Text("Two fingers up/down: angle · twist: turn · pinch: zoom · three fingers: pan")
                 .font(.system(size: 9, weight: .medium, design: .serif).italic())

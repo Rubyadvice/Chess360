@@ -16,12 +16,16 @@ struct BoardState: Equatable {
     var lastMove: ChessMove? = nil
     var inCheck = false
     var whiteToMove = true
+    /// Legal moves by source square while the player may move; feeds `MovePredictor`.
+    var targets: [Int: Set<Int>] = [:]
+    var plies = 0
 }
 
 extension ChessGame {
     var boardState: BoardState {
         BoardState(squares: squares, selectedSquare: selectedSquare, destinations: destinations, hint: hint,
-                   lastMove: lastMove, inCheck: inCheck, whiteToMove: whiteToMove)
+                   lastMove: lastMove, inCheck: inCheck, whiteToMove: whiteToMove,
+                   targets: moveTargets, plies: labels.count)
     }
 }
 
@@ -96,6 +100,14 @@ final class WoodenBoardScene: SCNView {
     /// The square whose piece is in the player's hand, and that piece.
     private var heldSquare: Int?
     private var heldNode: SCNNode?
+    /// The live game: guesses which piece and square the player means (`MovePredictor`),
+    /// shows a drop shadow instead of legal-move marks, and floats a tapped piece.
+    var predictsMoves = false
+    /// The tapped piece, resting a little above its square.
+    private var hoveredSquare: Int?
+    /// Where the carried piece will land if let go.
+    private let dropShadow = SCNNode()
+    private var dropShadowSquare: Int?
     /// Where a hand-held piece was let go, so the move that follows settles from there.
     private var drop: (from: Int, to: Int, position: SIMD3<Float>, time: TimeInterval)?
     private var pieceDragActive = false
@@ -188,6 +200,8 @@ final class WoodenBoardScene: SCNView {
         // The board's own gestures leave the tilt slider alone.
         for gesture in [tap, pan] { gesture.delegate = cameraGestureDelegate }
         cameraGestureDelegate.exclusion = tiltControl
+        // The tilt slider is kept for possible later use but left off the table.
+        tiltControl.isHidden = true
         addSubview(tiltControl)
         tiltControl.onChange = { [weak self] value in self?.setTilt(value) }
         tiltControl.onEnd = { [weak self] in
@@ -217,8 +231,9 @@ final class WoodenBoardScene: SCNView {
             returnHeldPiece()
             return
         }
-        guard heldSquare == nil, canGrab != nil, clockPart(at: touch.location(in: self)) == nil,
-              let square = square(at: touch.location(in: self), preferringPieces: true) else { return }
+        let point = touch.location(in: self)
+        guard heldSquare == nil, canGrab != nil, clockPart(at: point) == nil,
+              !aimsAtDestination(point), let square = grabSquare(at: point) else { return }
         grab(square)
     }
 
@@ -250,7 +265,8 @@ final class WoodenBoardScene: SCNView {
             updateCamera()
         }
         labelsNode.isHidden = !coordinates
-        let destinations = game.destinations
+        let destinations = predictsMoves ? [] : game.destinations
+        var changed = Set<Int>()
         var departed: [Int: (node: SCNNode, code: UInt8)] = [:]
         var arrived: [Int] = []
         for index in 0..<64 {
@@ -267,13 +283,16 @@ final class WoodenBoardScene: SCNView {
                     if animate { arrived.append(index) }
                 }
                 pieceCodes[index] = code
+                changed.insert(index)
             }
             let piece = ChessPiece(code)
             let coordinate = ChessMove.name(of: index)
-            let selected = game.selectedSquare == index
+            // The live game shows the chosen piece by floating it, not with a mark.
+            let selected = !predictsMoves && game.selectedSquare == index
             let destination = destinations.contains(index)
             let hint = game.hint?.source == index || game.hint?.destination == index
-            let last = game.lastMove?.source == index || game.lastMove?.destination == index
+            // The live game leaves no trace of the last move on the board.
+            let last = !predictsMoves && (game.lastMove?.source == index || game.lastMove?.destination == index)
             let check = game.inCheck && piece?.type == 1 && piece?.white == game.whiteToMove
             let mark: UIColor?
             switch (selected, hint, check, last, destination) {
@@ -306,6 +325,7 @@ final class WoodenBoardScene: SCNView {
             let arrival = animate ? choreograph(departed: departed, arrived: arrived) : nil
             updateTray(squares: game.squares, dropDelay: arrival)
         }
+        if predictsMoves { hover(game.selectedSquare, changed: changed) }
     }
 
     private static func readingOrder(_ index: Int, flipped: Bool) -> Int {
@@ -359,6 +379,10 @@ final class WoodenBoardScene: SCNView {
                 }
                 clearance = max(0, reserve - (boardRect.width - needed) / 2)
                 shift.x = (extent.lowerBound + extent.upperBound) / 2
+                // A clock beyond the far edge: centre board and clock together.
+                if tableClock.parent != nil && clockAboveBoard {
+                    shift.z = flipped ? Self.clockAboveShift : -Self.clockAboveShift
+                }
             }
             cameraNode.camera?.fieldOfView = CGFloat(2 * atan(tanHalf) * 180 / .pi)
             let pointsToWorld = tanHalf * distance / Float(bounds.height / 2)
@@ -604,7 +628,14 @@ final class WoodenBoardScene: SCNView {
             handleClock(part)
             return
         }
-        if let square = square(at: gesture.location(in: self), preferringPieces: true) {
+        let point = gesture.location(in: self)
+        // With a piece chosen, a tap near one of its moves plays it.
+        if predictsMoves, let selected = lastState?.selectedSquare, let spot = boardPoint(at: point, height: 0),
+           let destination = predictor?.destination(for: selected, near: SIMD2(spot.x, spot.z)) {
+            onTap?(destination)
+            return
+        }
+        if let square = grabSquare(at: point) ?? square(at: point, preferringPieces: true) {
             onTap?(square)
         }
     }
@@ -617,7 +648,7 @@ final class WoodenBoardScene: SCNView {
             cameraMovedDuringDrag = false
             let translation = gesture.translation(in: self)
             let start = CGPoint(x: point.x - translation.x, y: point.y - translation.y)
-            dragSource = clockPart(at: start) == nil ? square(at: start, preferringPieces: true) : nil
+            dragSource = clockPart(at: start) == nil ? grabSquare(at: start) : nil
             if heldSquare == nil, let source = dragSource { grab(source) }
             carry(to: point)
         case .changed:
@@ -741,7 +772,7 @@ extension WoodenBoardScene {
     /// World-space x range the tabletop camera keeps in view: board frame, tray, and the
     /// chess clock when it is on the table.
     fileprivate var framingExtent: ClosedRange<Float> {
-        tableClock.parent != nil ? Self.clockFramingEdge...7.2 : -4.75...7.2
+        tableClock.parent != nil && !clockAboveBoard ? Self.clockFramingEdge...7.2 : -4.75...7.2
     }
 
     private static let trayCenterX: Float = 5.95
@@ -1275,6 +1306,10 @@ struct BoardCameraPose: Equatable, Codable {
     var target = SIMD3<Float>(0, 0.20, 0)
 
     static let standard = BoardCameraPose()
+    /// Closer and a little lower than standard, looking at the board's centre. The framing
+    /// centres board and tray together (1.225 units right of the board), so aim that far left.
+    static let boardCentered = BoardCameraPose(yaw: 0, pitch: 0.87, distance: 14.5,
+                                               target: SIMD3(-1.225, 0.2, 0.4))
 
     struct Limits {
         /// Level with the board (0) to straight down (90°).
@@ -1450,9 +1485,10 @@ extension WoodenBoardScene {
         let right = SIMD3<Float>(cos(yaw), 0, -sin(yaw))
         let forward = SIMD3<Float>(-sin(yaw), 0, -cos(yaw))
         let rate = BoardCameraPose.Tuning.flyRate * pose.distance
-        // The table follows the finger; pushing up flies forward over it.
+        // Left/right: the table follows the fingers. Up/down: pushing up looks further across
+        // the table.
         pose.target -= right * Float(translation.x) * rate
-        pose.target -= forward * Float(translation.y) * rate
+        pose.target += forward * Float(translation.y) * rate
         return pose
     }
 
@@ -1463,6 +1499,7 @@ extension WoodenBoardScene {
         case .standard: pose = .standard
         case .side: pose.pitch = BoardCameraPose.Limits.pitch.lowerBound
         case .top: pose.pitch = BoardCameraPose.Limits.pitch.upperBound
+        case .board: pose = .boardCentered
         }
         setCameraPose(pose, animated: true)
         cameraPose.save()
@@ -1495,6 +1532,8 @@ enum BoardCameraView: Equatable {
     case standard
     /// Straight down.
     case top
+    /// A close three-quarter view centred on the board alone, not the capture tray.
+    case board
 }
 
 /// A request from SwiftUI to move the camera; a new `id` triggers it once.
@@ -1524,6 +1563,11 @@ enum MoveStyle: Equatable {
 enum HandTuning {
     /// How high a piece rises when the player picks it up.
     static let pickUpLift: Float = 0.75
+    /// How high a tapped (chosen) piece floats above its square.
+    static let hoverLift: Float = 0.22
+    /// Height above the board where touches are aimed when guessing the piece: about the
+    /// middle of a piece, where a finger actually lands on it.
+    static let aimHeight: Float = 0.35
     static let pickUp = 0.11
     /// Lowering a dropped piece onto its square.
     static let setDown = 0.13
@@ -1587,16 +1631,17 @@ extension WoodenBoardScene {
         spot.x = min(max(spot.x, -4.6), 4.6)
         spot.z = min(max(spot.z, -4.6), 4.6)
         node.simdPosition = spot
+        if predictsMoves, let source = heldSquare { showDropShadow(on: landing(for: source, at: spot)) }
     }
 
     /// Lets go over a square: the move is offered to the game, and the piece goes home if refused.
     fileprivate func releaseHeldPiece() {
         guard let source = heldSquare, let node = heldNode else { return }
         let position = node.simdPosition
-        let file = Int((position.x + 4).rounded(.down)), rank = Int((4 - position.z).rounded(.down))
-        let destination = (0..<8).contains(file) && (0..<8).contains(rank) ? rank * 8 + file : nil
+        let destination = landing(for: source, at: position)
         heldSquare = nil
         heldNode = nil
+        showDropShadow(on: nil)
         guard let destination, destination != source else {
             putBack(node, on: source)
             return
@@ -1611,6 +1656,7 @@ extension WoodenBoardScene {
         guard let source = heldSquare, let node = heldNode else { return }
         heldSquare = nil
         heldNode = nil
+        showDropShadow(on: nil)
         putBack(node, on: source)
     }
 
@@ -1732,8 +1778,25 @@ final class TiltControl: UIView {
 // MARK: - Chess clock on the table
 
 extension WoodenBoardScene {
-    /// Where the clock stands: on the table off the board's left edge (the tray is on the right).
+    /// Where the clock stands: off the board's left edge (the tray is on the right), or, in a
+    /// tall portrait view where the left edge is off screen, just beyond the far edge.
     private static let clockPosition = SIMD3<Float>(-6.5, -0.42, 0)
+    /// Far enough back that the back-rank pieces never stand in front of its display.
+    private static let clockAboveDistance: Float = 8.4
+    /// How far the camera slides toward the far edge to frame a clock standing there.
+    private static let clockAboveShift: Float = 1.6
+
+    /// True in a tall, narrow board slot (iPhone portrait).
+    fileprivate var clockAboveBoard: Bool {
+        guard let boardRect, boardRect.width > 1 else { return false }
+        return boardRect.height > boardRect.width * 1.15
+    }
+
+    private var clockPlacement: SIMD3<Float> {
+        guard clockAboveBoard else { return Self.clockPosition }
+        // White sits at +z; the far side is the opponent's.
+        return SIMD3(0, -0.42, flipped ? Self.clockAboveDistance : -Self.clockAboveDistance)
+    }
     /// Left edge of the clock in world x, for framing.
     fileprivate static let clockFramingEdge: Float = -8.2
 
@@ -1753,16 +1816,20 @@ extension WoodenBoardScene {
         chessClock = clock
         clockWhiteOnLeft = whiteOnLeft
         let yaw = clockYaw
+        let placement = clockPlacement
         if tableClock.parent == nil {
-            tableClock.simdPosition = Self.clockPosition
+            tableClock.simdPosition = placement
             tableClock.eulerAngles.y = yaw
             board.addChildNode(tableClock)
             updateCamera()
-        } else if abs(tableClock.eulerAngles.y - yaw) > 0.001 {
+        } else if abs(tableClock.eulerAngles.y - yaw) > 0.001 || simd_distance(tableClock.simdPosition, placement) > 0.01 {
+            let moved = simd_distance(tableClock.simdPosition, placement) > 0.01
             SCNTransaction.begin()
             SCNTransaction.animationDuration = 0.35
             tableClock.eulerAngles.y = yaw
+            tableClock.simdPosition = placement
             SCNTransaction.commit()
+            if moved { updateCamera() }
         }
         if clockObserver == nil || newClock {
             // Presses, pauses and adjustments show at once, even without a SwiftUI update.
@@ -1775,7 +1842,8 @@ extension WoodenBoardScene {
 
     /// The face turns towards the players' end of the table the camera looks from.
     private var clockYaw: Float {
-        let toPlayers = SIMD2<Float>(-Self.clockPosition.x, flipped ? -9.5 : 9.5)
+        let position = clockPlacement
+        let toPlayers = SIMD2<Float>(-position.x, (flipped ? -9.5 : 9.5) - position.z)
         return atan2(toPlayers.x, toPlayers.y)
     }
 
@@ -1887,5 +1955,130 @@ extension WoodenBoardScene {
         boostTimer = nil
         preferredFramesPerSecond = 60
         lightRig.setTargetFrameRate(60)
+    }
+}
+
+// MARK: - Predicted touches
+
+extension WoodenBoardScene {
+    fileprivate var predictor: MovePredictor? {
+        guard predictsMoves, let lastState else { return nil }
+        return MovePredictor(lastState)
+    }
+
+    /// The piece a touch at `point` picks up: the predicted one in the live game, otherwise
+    /// whatever is under the finger.
+    fileprivate func grabSquare(at point: CGPoint) -> Int? {
+        let direct = pieceHit(at: point)
+        guard let predictor else { return direct ?? square(at: point, preferringPieces: true) }
+        // Aim at a piece's middle, not the board under it: from a low angle the finger lands
+        // on the piece's body, well in front of where its base meets the board.
+        guard let spot = boardPoint(at: point, height: HandTuning.aimHeight) else { return direct }
+        if let guess = predictor.source(near: SIMD2(spot.x, spot.z), touching: direct) { return guess }
+        // Nothing movable nearby: still lift a piece of yours that was touched, so it can be
+        // felt to be stuck.
+        guard let direct, let code = lastState?.squares[direct], let piece = ChessPiece(code),
+              piece.white == lastState?.whiteToMove else { return nil }
+        return direct
+    }
+
+    /// True when a piece is chosen and this touch is near one of its moves: it's a tap to
+    /// play there, not a reach for a neighbouring piece.
+    fileprivate func aimsAtDestination(_ point: CGPoint) -> Bool {
+        guard let predictor, let selected = lastState?.selectedSquare,
+              let spot = boardPoint(at: point, height: 0),
+              let destination = predictor.destination(for: selected, near: SIMD2(spot.x, spot.z)) else { return false }
+        return destination != selected
+    }
+
+    /// The square a piece carried from `source` lands on if let go at `position` (board space).
+    fileprivate func landing(for source: Int, at position: SIMD3<Float>) -> Int? {
+        if let predictor {
+            return predictor.destination(for: source, near: SIMD2(position.x, position.z)) ?? source
+        }
+        let file = Int((position.x + 4).rounded(.down)), rank = Int((4 - position.z).rounded(.down))
+        return (0..<8).contains(file) && (0..<8).contains(rank) ? rank * 8 + file : nil
+    }
+
+    private func pieceHit(at point: CGPoint) -> Int? {
+        hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue, .ignoreHiddenNodes: true])
+            .lazy.compactMap { hit -> Int? in
+                guard let name = hit.node.name, name.hasPrefix("piece-") else { return nil }
+                return Int(name.dropFirst(6))
+            }.first
+    }
+
+    /// A soft shadow on the square the carried piece will land on; nil hides it.
+    fileprivate func showDropShadow(on square: Int?) {
+        if dropShadow.geometry == nil {
+            let plane = SCNPlane(width: 0.98, height: 0.98)
+            let material = SCNMaterial()
+            material.lightingModel = .constant
+            material.diffuse.contents = Self.dropShadowImage
+            material.writesToDepthBuffer = false
+            material.blendMode = .alpha
+            plane.firstMaterial = material
+            dropShadow.geometry = plane
+            dropShadow.eulerAngles.x = -.pi / 2
+            dropShadow.castsShadow = false
+            dropShadow.renderingOrder = 3
+            dropShadow.opacity = 0
+            board.addChildNode(dropShadow)
+        }
+        guard square != dropShadowSquare else { return }
+        let wasShown = dropShadowSquare != nil
+        dropShadowSquare = square
+        dropShadow.removeAllActions()
+        guard let square else {
+            dropShadow.runAction(.fadeOut(duration: 0.12))
+            return
+        }
+        let center = Self.center(square)
+        let target = SCNVector3(center.x, 0.024, center.z)
+        if wasShown {
+            let glide = SCNAction.move(to: target, duration: 0.09)
+            glide.timingMode = .easeOut
+            dropShadow.runAction(.group([glide, .fadeIn(duration: 0.09)]))
+        } else {
+            dropShadow.position = target
+            dropShadow.runAction(.fadeIn(duration: 0.12))
+        }
+        if wasShown { TouchFeedback.selection() }
+    }
+
+    /// Soft and dark in the middle, fading out before the square's edge, with a faint rim so it
+    /// reads on dark squares too.
+    private static let dropShadowImage: UIImage = {
+        let size = CGSize(width: 128, height: 128)
+        return UIGraphicsImageRenderer(size: size).image { context in
+            let space = CGColorSpaceCreateDeviceRGB()
+            let colors = [UIColor(white: 0, alpha: 0.62).cgColor, UIColor(white: 0, alpha: 0.42).cgColor,
+                          UIColor(white: 0, alpha: 0).cgColor] as CFArray
+            let middle = CGPoint(x: 64, y: 64)
+            if let gradient = CGGradient(colorsSpace: space, colors: colors, locations: [0, 0.55, 1]) {
+                context.cgContext.drawRadialGradient(gradient, startCenter: middle, startRadius: 0,
+                                                     endCenter: middle, endRadius: 58, options: [])
+            }
+            context.cgContext.setStrokeColor(UIColor(white: 1, alpha: 0.18).cgColor)
+            context.cgContext.setLineWidth(2)
+            context.cgContext.strokeEllipse(in: CGRect(x: 14, y: 14, width: 100, height: 100))
+        }
+    }()
+
+    /// Floats the chosen piece a little above its square, and settles the previous one.
+    fileprivate func hover(_ square: Int?, changed: Set<Int>) {
+        guard square != hoveredSquare else { return }
+        if let old = hoveredSquare, !changed.contains(old), old != heldSquare, let node = pieces[old] {
+            let settle = SCNAction.move(to: SCNVector3(Self.restingPosition(old)), duration: 0.18)
+            settle.timingMode = .easeInEaseOut
+            node.runAction(settle, forKey: "hand")
+        }
+        hoveredSquare = square
+        guard let square, square != heldSquare, let node = pieces[square] else { return }
+        var raised = Self.restingPosition(square)
+        raised.y += HandTuning.hoverLift
+        let rise = SCNAction.move(to: SCNVector3(raised), duration: 0.2)
+        rise.timingMode = .easeOut
+        node.runAction(rise, forKey: "hand")
     }
 }

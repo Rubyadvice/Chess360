@@ -371,9 +371,6 @@
 		A5CF31A7270D062900815825 /* UserNotifications.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A5CF31A6270D062800815825 /* UserNotifications.framework */; };
 		B7C100000000000000000011 /* Mobile/ChessMobileApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000001 /* Mobile/ChessMobileApp.swift */; };
 		B7C100000000000000000012 /* Mobile/ChessGame.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000002 /* Mobile/ChessGame.swift */; };
-		B7C400000000000000000011 /* Mobile/ChessClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000001 /* Mobile/ChessClock.swift */; };
-		B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000002 /* Mobile/ChessClockView.swift */; };
-		B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000003 /* Mobile/TableClockNode.swift */; };
 		B7C100000000000000000013 /* Mobile/MobileChessCore.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000003 /* Mobile/MobileChessCore.mm */; };
 		B7C100000000000000000017 /* Mobile/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000007 /* Mobile/Assets.xcassets */; };
 		B7C100000000000000000018 /* Sources/MBCBoard.mm in Sources */ = {isa = PBXBuildFile; fileRef = B7C100000000000000000008 /* Sources/MBCBoard.mm */; settings = {COMPILER_FLAGS = "-fno-objc-arc"; }; };
@@ -402,6 +399,10 @@
 		B7C300000000000000000051 /* XRayTactics.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000011 /* XRayTactics.swift */; };
 		B7C300000000000000000052 /* BoardChalkCanvasView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000012 /* BoardChalkCanvasView.swift */; };
 		B7C300000000000000000053 /* AnalysisSettingsDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C300000000000000000013 /* AnalysisSettingsDrawer.swift */; };
+		B7C400000000000000000011 /* Mobile/ChessClock.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000001 /* Mobile/ChessClock.swift */; };
+		B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000002 /* Mobile/ChessClockView.swift */; };
+		B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000003 /* Mobile/TableClockNode.swift */; };
+		B7C400000000000000000014 /* Mobile/MovePredictor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000004 /* Mobile/MovePredictor.swift */; };
 		D71B7D5D19E5D6FC00CB06F5 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29B97324FDCFA39411CA2CEA /* AppKit.framework */; };
 		D73E3F281B5FE9EF002BCF37 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D73E3F271B5FE9EF002BCF37 /* SystemConfiguration.framework */; };
 		D74735DE1AC9A07D00AB3466 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D74735DD1AC9A07D00AB3466 /* CoreFoundation.framework */; };
@@ -631,9 +632,6 @@
 		A5CF31A6270D062800815825 /* UserNotifications.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UserNotifications.framework; path = System/Library/Frameworks/UserNotifications.framework; sourceTree = SDKROOT; };
 		B7C100000000000000000001 /* Mobile/ChessMobileApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessMobileApp.swift; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000002 /* Mobile/ChessGame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessGame.swift; sourceTree = SOURCE_ROOT; };
-		B7C400000000000000000001 /* Mobile/ChessClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClock.swift; sourceTree = SOURCE_ROOT; };
-		B7C400000000000000000002 /* Mobile/ChessClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClockView.swift; sourceTree = SOURCE_ROOT; };
-		B7C400000000000000000003 /* Mobile/TableClockNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/TableClockNode.swift; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000003 /* Mobile/MobileChessCore.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Mobile/MobileChessCore.mm; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000004 /* Mobile/MobileChessCore.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Mobile/MobileChessCore.h; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000005 /* Mobile/MobileChess-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Mobile/MobileChess-Bridging-Header.h"; sourceTree = SOURCE_ROOT; };
@@ -667,6 +665,10 @@
 		B7C300000000000000000011 /* XRayTactics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XRayTactics.swift; sourceTree = "<group>"; };
 		B7C300000000000000000012 /* BoardChalkCanvasView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardChalkCanvasView.swift; sourceTree = "<group>"; };
 		B7C300000000000000000013 /* AnalysisSettingsDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisSettingsDrawer.swift; sourceTree = "<group>"; };
+		B7C400000000000000000001 /* Mobile/ChessClock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClock.swift; sourceTree = SOURCE_ROOT; };
+		B7C400000000000000000002 /* Mobile/ChessClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClockView.swift; sourceTree = SOURCE_ROOT; };
+		B7C400000000000000000003 /* Mobile/TableClockNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/TableClockNode.swift; sourceTree = SOURCE_ROOT; };
+		B7C400000000000000000004 /* Mobile/MovePredictor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/MovePredictor.swift; sourceTree = SOURCE_ROOT; };
 		CA51FF1E1768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/Board.xib; sourceTree = "<group>"; };
 		CA51FF1F1768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/About.xib; sourceTree = "<group>"; };
 		CA51FF201768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
@@ -1194,6 +1196,7 @@
 				B7C400000000000000000001 /* Mobile/ChessClock.swift */,
 				B7C400000000000000000002 /* Mobile/ChessClockView.swift */,
 				B7C400000000000000000003 /* Mobile/TableClockNode.swift */,
+				B7C400000000000000000004 /* Mobile/MovePredictor.swift */,
 				B7C100000000000000000003 /* Mobile/MobileChessCore.mm */,
 				B7C100000000000000000004 /* Mobile/MobileChessCore.h */,
 				B7C100000000000000000005 /* Mobile/MobileChess-Bridging-Header.h */,
@@ -1946,6 +1949,7 @@
 				B7C400000000000000000011 /* Mobile/ChessClock.swift in Sources */,
 				B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */,
 				B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */,
+				B7C400000000000000000014 /* Mobile/MovePredictor.swift in Sources */,
 				B7C100000000000000000013 /* Mobile/MobileChessCore.mm in Sources */,
 				B7C100000000000000000018 /* Sources/MBCBoard.mm in Sources */,
 				B7C100000000000000000019 /* Sources/MBCMoveGenerator.mm in Sources */,
@@ -2510,10 +2514,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources";
 				INFOPLIST_FILE = Mobile/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Chess360;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess.Mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.Chess360.mobile;
 				PRODUCT_NAME = Chess360;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -2544,10 +2549,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources";
 				INFOPLIST_FILE = Mobile/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Chess360;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess.Mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.Chess360.mobile;
 				PRODUCT_NAME = Chess360;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
@@ -2578,10 +2584,11 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				HEADER_SEARCH_PATHS = "$(SRCROOT)/Sources";
 				INFOPLIST_FILE = Mobile/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Chess360;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.Open.Chess.Mobile;
+				PRODUCT_BUNDLE_IDENTIFIER = com.Chess360.mobile;
 				PRODUCT_NAME = Chess360;
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
