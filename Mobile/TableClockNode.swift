@@ -488,7 +488,7 @@ enum ClockFaceArt {
                 .foregroundColor: UIColor(white: 1, alpha: 0.42),
                 .paragraphStyle: paragraph,
             ]
-            ("CHESS360 · TOURNAMENT" as NSString).draw(in: CGRect(x: 0, y: 6, width: size.width, height: 50),
+            ("VIENNA CHESS · TOURNAMENT" as NSString).draw(in: CGRect(x: 0, y: 6, width: size.width, height: 50),
                                                        withAttributes: attributes)
         }
     }

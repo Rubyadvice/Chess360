@@ -93,7 +93,7 @@ final class LightingEngine: @unchecked Sendable {
     private let motion = CMMotionManager()
     private let queue: OperationQueue = {
         let queue = OperationQueue()
-        queue.name = "Chess360.LightingEngine"
+        queue.name = "ViennaChess.LightingEngine"
         queue.maxConcurrentOperationCount = 1
         queue.qualityOfService = .userInteractive
         return queue

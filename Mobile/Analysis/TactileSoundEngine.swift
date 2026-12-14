@@ -39,7 +39,7 @@ final class TactileSoundEngine: @unchecked Sendable {
     }
 
     // Everything below is owned by `queue`.
-    private let queue = DispatchQueue(label: "com.chess360.tactile-sound", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.viennachess.tactile-sound", qos: .userInitiated)
     private let engine = AVAudioEngine()
     private let submix = AVAudioMixerNode()
     private let reverb = AVAudioUnitReverb()
@@ -427,5 +427,5 @@ private final class FeltVoice: @unchecked Sendable {
 }
 
 extension Logger {
-    static let sound = Logger(subsystem: "com.chess360.mobile", category: "TactileSound")
+    static let sound = Logger(subsystem: "com.viennachess.mobile", category: "TactileSound")
 }

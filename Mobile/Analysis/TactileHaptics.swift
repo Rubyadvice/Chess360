@@ -44,7 +44,7 @@ final class TactileHaptics: @unchecked Sendable {
     var isEnabled = true
 
     // Owned by `queue`.
-    private let queue = DispatchQueue(label: "com.chess360.tactile-haptics", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "com.viennachess.tactile-haptics", qos: .userInitiated)
     private var engine: CHHapticEngine?
     private var needsStart = true
     private var patterns: [Pattern: CHHapticPattern] = [:]
@@ -190,5 +190,5 @@ final class TactileHaptics: @unchecked Sendable {
 }
 
 extension Logger {
-    static let haptics = Logger(subsystem: "com.chess360.mobile", category: "TactileHaptics")
+    static let haptics = Logger(subsystem: "com.viennachess.mobile", category: "TactileHaptics")
 }

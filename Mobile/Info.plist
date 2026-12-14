@@ -5,9 +5,9 @@
     <key>CADisableMinimumFrameDurationOnPhone</key>
     <true/>
     <key>CFBundleDisplayName</key>
-    <string>Chess360</string>
+    <string>Vienna Chess</string>
     <key>CFBundleName</key>
-    <string>Chess360</string>
+    <string>Vienna Chess</string>
     <key>ITSAppUsesNonExemptEncryption</key>
     <false/>
     <key>CFBundleDocumentTypes</key>

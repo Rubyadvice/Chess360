@@ -305,7 +305,7 @@ final class AnalysisLightRig: NSObject, SCNSceneRendererDelegate, @unchecked Sen
     // Render thread only. Launch with -logFrames YES (e.g. in the Xcode scheme's arguments)
     // for a frame-pacing line in the console every 2 s.
     private static let logFrames = UserDefaults.standard.bool(forKey: "logFrames")
-    private static let frameLog = Logger(subsystem: "com.chess360.mobile", category: "frames")
+    private static let frameLog = Logger(subsystem: "com.viennachess.mobile", category: "frames")
     private var logStart: TimeInterval = 0
     private var logIntervals: [TimeInterval] = []
 

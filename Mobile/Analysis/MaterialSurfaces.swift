@@ -391,7 +391,7 @@ struct MaterialSwatchTile: View {
             switch swatch {
             case .brassPlate:
                 BrassSurface(shape: tile)
-                    .overlay { Text("CHESS 360").font(.system(size: 15, weight: .bold, design: .serif)).tracking(2).engraved() }
+                    .overlay { Text("VIENNA CHESS").font(.system(size: 15, weight: .bold, design: .serif)).tracking(2).engraved() }
             case .brassDial:
                 BrassSurface(shape: Circle(), finish: .dial(knurl: 5)).padding(6)
                     .overlay { BrassSurface(shape: Circle(), finish: .dial(knurl: 0)).padding(30) }

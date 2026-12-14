@@ -136,7 +136,7 @@ final class AnalysisEvaluator: @unchecked Sendable {
         defer { condition.unlock() }
         guard thread == nil else { return }
         let thread = Thread { [weak self] in self?.run() }
-        thread.name = "Chess360 analysis"
+        thread.name = "Vienna Chess analysis"
         thread.qualityOfService = .utility
         self.thread = thread
         thread.start()
@@ -210,5 +210,5 @@ final class AnalysisEvaluator: @unchecked Sendable {
 }
 
 extension Logger {
-    static let analysis = Logger(subsystem: "com.chess360.mobile", category: "Analysis")
+    static let analysis = Logger(subsystem: "com.viennachess.mobile", category: "Analysis")
 }

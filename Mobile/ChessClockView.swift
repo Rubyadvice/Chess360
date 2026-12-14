@@ -47,7 +47,7 @@ struct ChessClockView: View {
                     HStack {
                         RunningLight(on: readings.left.running && !clock.paused, size: m.led)
                         Spacer()
-                        Text("CHESS360 · TOURNAMENT")
+                        Text("VIENNA CHESS · TOURNAMENT")
                             .font(.system(size: m.unit * 2.1, weight: .heavy, design: .rounded))
                             .tracking(m.unit * 0.5)
                             .foregroundStyle(.white.opacity(0.32))

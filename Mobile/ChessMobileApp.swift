@@ -114,7 +114,7 @@ struct ChessScreen: View {
         }
         .onOpenURL { openGame(at: $0) }
         .fileExporter(isPresented: $showExport, document: exportDocument, contentType: exportType,
-                      defaultFilename: "Chess360 Game") { result in
+                      defaultFilename: "Vienna Chess Game") { result in
             if case let .failure(error) = result { showFileError(error) }
         }
         .alert("Resign this game?", isPresented: $showResign) {
@@ -125,7 +125,7 @@ struct ChessScreen: View {
             Button("Agree to Draw") { game.agreeDraw() }
             Button("Cancel", role: .cancel) {}
         }
-        .alert("Chess360 Files", isPresented: Binding(
+        .alert("Vienna Chess Files", isPresented: Binding(
             get: { fileError != nil },
             set: { if !$0 { fileError = nil } }
         )) {
@@ -294,7 +294,7 @@ struct ChessScreen: View {
 
             BrassPlate {
                 VStack(spacing: 1) {
-                    Text("CHESS360")
+                    Text("VIENNA CHESS")
                         .font(.system(size: 12, weight: .bold, design: .serif))
                         .tracking(2.5)
                     HStack(spacing: 5) {
@@ -501,7 +501,7 @@ struct ChessScreen: View {
                 .font(.system(size: compact ? 21 : 26, weight: .semibold))
                 .foregroundStyle(accent)
                 .accessibilityHidden(true)
-            Text("Chess360")
+            Text("Vienna Chess")
                 .font(.system(size: compact ? 25 : 33, weight: .semibold, design: .serif))
                 .accessibilityAddTraits(.isHeader)
             Spacer()

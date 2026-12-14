@@ -10,7 +10,7 @@ fi
 NOTES_DIR="$CI_PRIMARY_REPOSITORY_PATH/TestFlight"
 mkdir -p "$NOTES_DIR"
 {
-    echo "Chess360 build $CI_BUILD_NUMBER (${CI_BRANCH:-$CI_TAG})"
+    echo "Vienna Chess build $CI_BUILD_NUMBER (${CI_BRANCH:-$CI_TAG})"
     echo
     git -C "$CI_PRIMARY_REPOSITORY_PATH" log -8 --pretty=format:"• %s" || true
 } | cut -c 1-4000 > "$NOTES_DIR/WhatToTest.en-US.txt"

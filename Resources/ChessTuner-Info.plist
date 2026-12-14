@@ -74,13 +74,13 @@
 	<key>CFBundleIconFile</key>
 	<string>chess.icns</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.apple.ChessTuner</string>
+	<string>com.Vienna.Chess.Tuner</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Chess360 Tuner</string>
+	<string>Vienna Chess Tuner</string>
 	<key>CFBundleDisplayName</key>
-	<string>Chess360 Tuner</string>
+	<string>Vienna Chess Tuner</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
