@@ -50,6 +50,7 @@ struct ChessScreen: View {
     @State private var flipped = false
     @State private var showNew = false
     @State private var showSettings = false
+    @State private var confirmForget = false
     @State private var showHistory = false
     @State private var showImport = false
     @State private var exportDocument: ChessTransfer?
@@ -686,6 +687,16 @@ struct ChessScreen: View {
                 }
                 Toggle("Show coordinates", isOn: $coordinates)
                 Toggle("Speak moves", isOn: $speak)
+                Section {
+                    Button("Forget How I Play", role: .destructive) { confirmForget = true }
+                        .confirmationDialog("Forget how you play?", isPresented: $confirmForget, titleVisibility: .visible) {
+                            Button("Forget", role: .destructive) { game.forgetPlayer() }
+                        } message: {
+                            Text("The computer will learn your level again over your next few games.")
+                        }
+                } footer: {
+                    Text("“Matches you” learns your level from your games. What it learns stays on this device.")
+                }
             }
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
@@ -892,8 +903,15 @@ struct NewGameSheet: View {
                 }
                 .accessibilityIdentifier("new-players")
                 if players != .twoPlayers {
-                    Picker("Computer level", selection: $level) {
-                        ForEach(ChessLevel.allCases) { Text($0.title).tag($0) }
+                    Section {
+                        Picker("Computer level", selection: $level) {
+                            ForEach(ChessLevel.allCases) { Text($0.title).tag($0) }
+                        }
+                        .accessibilityIdentifier("new-level")
+                    } footer: {
+                        if level == .matched, variant == .standard {
+                            Text("Adapts to you and plays for an exciting game.")
+                        }
                     }
                 }
             }

@@ -31,15 +31,30 @@ enum ChessPlayers: Int, CaseIterable, Identifiable {
 }
 
 enum ChessLevel: Int, CaseIterable, Identifiable {
-    case casual, club, advanced
+    case casual, club, advanced, matched
+    static let allCases: [ChessLevel] = [.matched, .casual, .club, .advanced]
     var id: Int { rawValue }
     var title: String {
         switch self {
+        case .matched: "Matches you"
         case .casual: "Casual"
         case .club: "Club"
         case .advanced: "Advanced"
         }
     }
+
+    /// The player this level is an even game for; nil when it follows the player.
+    var rating: Double? {
+        switch self {
+        case .matched: nil
+        case .casual: 700
+        case .club: 1200
+        case .advanced: 1700
+        }
+    }
+
+    /// How hard to search in the variants the fun engine doesn't play.
+    var searchLevel: Int { self == .matched ? ChessLevel.club.rawValue : rawValue }
 }
 
 struct ChessPiece: Equatable {
@@ -139,15 +154,30 @@ final class ChessGame: ObservableObject {
     @Published private(set) var timeForfeit = false
     @Published private(set) var variant: ChessVariant = .standard
     @Published private(set) var players: ChessPlayers = .computerBlack
-    @Published private(set) var level: ChessLevel = .club
+    @Published private(set) var level: ChessLevel = .matched
 
     private let defaults = UserDefaults.standard
     private let synthesizer = AVSpeechSynthesizer()
     private let savedGameKey = "ChessMobile.currentGame"
-    private let savedLevelKey = "ChessMobile.level"
+    private let savedLevelKey = "ChessMobile.opponent"
+    private let savedPlayerKey = "ChessMobile.playerModel"
+    private let savedOpeningsKey = "ChessMobile.openings"
+    private let savedMemoryKey = "ChessMobile.gameMemory"
     private var legal = [ChessMove]()
     private var core = MobileChessCore(variant: ChessVariant.standard.rawValue)
     private var searchTask: Task<Void, Never>?
+
+    // The fun opponent: what it knows about the player, and about this game.
+    private var playerModel = PlayerModel()
+    private var openings = OpeningBook.Record()
+    private var memory = FunDirector.Memory()
+    /// The player's last move, until the opponent has learned from it.
+    private var unlearned: (ply: Int, seconds: Double?)?
+    /// When the player's turn began; nil if they left the app meanwhile.
+    private var turnStarted: ContinuousClock.Instant?
+    private var hintedPly: Int?
+    private var hadHelp = false
+    private var learning: Task<Void, Never>?
 
     init() {
         if let data = defaults.data(forKey: savedGameKey), core.loadGameData(data) {
@@ -156,8 +186,11 @@ final class ChessGame: ObservableObject {
             computerPaused = players == .twoComputers
         }
         if let value = defaults.object(forKey: savedLevelKey) as? Int {
-            level = ChessLevel(rawValue: value) ?? .club
+            level = ChessLevel(rawValue: value) ?? .matched
         }
+        playerModel = load(savedPlayerKey) ?? playerModel
+        openings = load(savedOpeningsKey) ?? openings
+        memory = load(savedMemoryKey) ?? memory
         refresh()
     }
 
@@ -190,7 +223,21 @@ final class ChessGame: ObservableObject {
 
     func activate() { scheduleComputerIfNeeded() }
 
-    func suspend() { cancelSearch() }
+    func suspend() {
+        cancelSearch()
+        turnStarted = nil
+    }
+
+    /// Forgets everything learned about the player.
+    func forgetPlayer() {
+        cancelSearch()
+        learning?.cancel()
+        playerModel = PlayerModel()
+        openings = OpeningBook.Record()
+        unlearned = nil
+        saveLearning()
+        scheduleComputerIfNeeded()
+    }
 
     func newGame(variant: ChessVariant, players: ChessPlayers, level: ChessLevel) {
         cancelSearch()
@@ -202,6 +249,7 @@ final class ChessGame: ObservableObject {
         timeForfeit = false
         gameID = UUID()
         clearSelection()
+        startLearningAfresh()
         refresh()
         persist()
         scheduleComputerIfNeeded()
@@ -218,6 +266,7 @@ final class ChessGame: ObservableObject {
         timeForfeit = false
         gameID = UUID()
         clearSelection()
+        startLearningAfresh()
         refresh()
         persist()
         scheduleComputerIfNeeded()
@@ -296,6 +345,11 @@ final class ChessGame: ObservableObject {
         }
         guard core.undo(count) else { return }
         timeForfeit = false
+        playerModel.forget(from: core.moveCount)
+        memory.forget(from: core.moveCount)
+        unlearned = nil
+        hadHelp = true
+        turnStarted = .now
         clearSelection()
         refresh()
         persist()
@@ -352,6 +406,7 @@ final class ChessGame: ObservableObject {
         cancelSearch()
         clearSelection()
         refresh()
+        settleIfOver()
         persist()
     }
 
@@ -378,9 +433,16 @@ final class ChessGame: ObservableObject {
 
     private func apply(_ move: ChessMove) {
         cancelSearch()
+        let ply = core.moveCount, byPlayer = isHumanTurn
         guard core.play(move.notation) else { return }
+        if byPlayer, learns, hintedPly != ply {
+            let seconds = turnStarted.map { (ContinuousClock.now - $0) / .seconds(1) }
+            unlearned = (ply, seconds)
+        }
+        turnStarted = .now
         clearSelection()
         refresh()
+        settleIfOver()
         persist()
         if defaults.bool(forKey: "ChessMobile.speak") {
             let spoken = ChessMove.name(of: move.destination)
@@ -411,6 +473,7 @@ final class ChessGame: ObservableObject {
     private func persist() {
         if let data = data(as: ChessTransfer.gameType) { defaults.set(data, forKey: savedGameKey) }
         defaults.set(level.rawValue, forKey: savedLevelKey)
+        save(memory, savedMemoryKey)
     }
 
     private func cancelSearch() {
@@ -427,45 +490,160 @@ final class ChessGame: ObservableObject {
 
     private func search(forHint: Bool) {
         guard let snapshot = data(as: ChessTransfer.gameType) else { return }
-        let difficulty = forHint ? max(level.rawValue, 1) : level.rawValue
         if forHint { requestingHint = true } else { thinking = true }
         let started = ContinuousClock.now
-        let pause = forHint ? Duration.zero : Self.humanThinkingTime(moveNumber: core.moveCount)
+        let level = level, lesson = unlearned, memory = memory, openings = openings, ply = core.moveCount
         searchTask = Task { [weak self] in
-            let notation = await Task.detached(priority: .userInitiated) {
-                let worker = MobileChessCore(variant: 0)
-                guard worker.loadGameData(snapshot) else { return nil as String? }
-                return worker.bestMove(atLevel: difficulty)
+            // The last game may still be sinking in.
+            await self?.learning?.value
+            guard let model = self?.playerModel else { return }
+            let thought = await Task.detached(priority: .userInitiated) {
+                Self.think(snapshot, forHint: forHint, level: level, model: model, lesson: lesson, memory: memory, openings: openings)
             }.value
             // Think like a person: never instantly, never on a metronome, never long.
+            let pause = forHint ? Duration.zero : Self.humanThinkingTime(moveNumber: ply, difficulty: thought.decision?.difficulty)
             let remaining = pause - (ContinuousClock.now - started)
             if remaining > .zero { try? await Task.sleep(for: remaining) }
             guard !Task.isCancelled, let self else { return }
             self.searchTask = nil
             self.thinking = false
             self.requestingHint = false
-            if let move = notation.flatMap(ChessMove.init) {
-                if forHint { self.hint = move } else { self.apply(move) }
+            guard let move = thought.move.flatMap(ChessMove.init) else { return }
+            if forHint {
+                self.hint = move
+                self.hintedPly = ply
+                self.hadHelp = true
+                return
             }
+            if lesson != nil {
+                self.playerModel = thought.model
+                self.unlearned = nil
+                self.saveLearning()
+            }
+            if let decision = thought.decision {
+                if let family = decision.family { self.memory.family = family }
+                if let gift = decision.gift { self.memory.gifts.append(gift) }
+                if let chance = decision.playerChance { self.memory.course[ply] = chance }
+                self.memory.losses[ply] = decision.loss
+                self.memory.standing = decision.standing
+            }
+            self.apply(move)
         }
     }
 
-    /// How long the computer seems to think before moving: quick in the opening, usually one
-    /// to three seconds after, now and then a longer look. Kept under four seconds so the move,
-    /// carried across at a human pace, is on the board within five.
-    static func humanThinkingTime(moveNumber: Int) -> Duration {
-        let seconds: Double
-        let roll = Double.random(in: 0...1)
-        if moveNumber < 6 {
-            seconds = .random(in: 0.6...1.5)
-        } else if roll < 0.15 {
-            seconds = .random(in: 0.7...1.1)   // an obvious reply
-        } else if roll < 0.85 {
-            seconds = .random(in: 1.1...2.6)
-        } else {
-            seconds = .random(in: 2.6...3.6)   // a harder position
+    private struct Thought: Sendable {
+        var move: String?
+        var decision: FunDirector.Decision?
+        var model: PlayerModel
+    }
+
+    /// Learns from the player's last move, then picks the opponent's. Runs off the main thread.
+    nonisolated private static func think(_ snapshot: Data, forHint: Bool, level: ChessLevel, model: PlayerModel,
+                                          lesson: (ply: Int, seconds: Double?)?, memory: FunDirector.Memory,
+                                          openings: OpeningBook.Record) -> Thought {
+        var thought = Thought(model: model)
+        let worker = MobileChessCore(variant: 0)
+        guard worker.loadGameData(snapshot) else { return thought }
+        if forHint {
+            thought.move = worker.candidateMoves(after: [], nodes: FunDirector.Tuning.nodes)?.moves.first?.move
+                ?? worker.bestMove(atLevel: max(level.searchLevel, ChessLevel.club.rawValue))
+            return thought
         }
-        return .milliseconds(Int(seconds * 1000))
+        if let lesson { thought.model = learn(lesson, from: snapshot, into: model) }
+        let known = thought.model
+        var random = SystemRandomNumberGenerator()
+        thought.decision = FunDirector(book: .shared).choose(in: worker, memory: memory, record: openings, levels: { phase in
+            let player = level.rating ?? known.estimate(phase).rating
+            let edge = level.rating == nil ? known.edge : PlayerModel.Tuning.startEdge
+            return FunDirector.Levels(opponent: player + edge, player: player)
+        }, using: &random)
+        thought.move = thought.decision?.move ?? worker.bestMove(atLevel: level.searchLevel)
+        return thought
+    }
+
+    /// The model after seeing the player's move at `lesson.ply`, the last one in the game or the
+    /// one before it.
+    nonisolated private static func learn(_ lesson: (ply: Int, seconds: Double?), from snapshot: Data,
+                                          into model: PlayerModel) -> PlayerModel {
+        var model = model
+        let worker = MobileChessCore(variant: 0)
+        guard worker.loadGameData(snapshot), worker.moveCount > lesson.ply else { return model }
+        let move = worker.moveNotations[lesson.ply].lowercased()
+        guard worker.undo(worker.moveCount - lesson.ply),
+              let view = worker.candidateMoves(after: [], nodes: FunDirector.Tuning.nodes / 2) else { return model }
+        model.observe(move, in: ScoredPosition(view), ply: lesson.ply, seconds: lesson.seconds)
+        return model
+    }
+
+    // MARK: Learning about the player
+
+    /// Only a person's games of standard chess against the computer say anything.
+    private var learns: Bool { variant == .standard && players.whiteHuman != players.blackHuman }
+
+    private func startLearningAfresh() {
+        memory = FunDirector.Memory()
+        unlearned = nil
+        hintedPly = nil
+        hadHelp = false
+        turnStarted = .now
+        let last = learning
+        learning = Task { [weak self] in
+            await last?.value
+            guard let self, !Task.isCancelled else { return }
+            self.playerModel.abandon()
+            self.saveLearning()
+        }
+    }
+
+    /// Takes the finished game to heart: the player's last move, the result and the opening.
+    private func settleIfOver() {
+        guard gameOver, learns, !memory.settled, let snapshot = data(as: ChessTransfer.gameType) else { return }
+        memory.settled = true
+        let won = result == (players.whiteHuman ? "1-0" : "0-1")
+        let score = result == "1/2-1/2" ? 0.5 : won ? 1 : 0
+        // A win with takebacks or hints doesn't mean the game was too easy. A loss with them still
+        // means it was too hard. The clock says nothing about either.
+        let fair = level == .matched && !timeForfeit && !(hadHelp && won)
+        let lesson = unlearned, plies = core.moveCount, played = core.moveNotations
+        unlearned = nil
+        if core.startsNormally, let line = OpeningBook.shared.identify(played) {
+            openings.add(name: line.name, family: line.family, enjoyment: memory.enjoyment(playerScore: score, plies: plies))
+        }
+        let last = learning
+        learning = Task { [weak self] in
+            await last?.value
+            guard let model = self?.playerModel else { return }
+            var next = await Task.detached(priority: .utility) {
+                lesson.map { Self.learn($0, from: snapshot, into: model) } ?? model
+            }.value
+            guard let self, !Task.isCancelled else { return }
+            next.finish(score: fair ? score : nil)
+            self.playerModel = next
+            self.saveLearning()
+        }
+    }
+
+    private func saveLearning() {
+        save(playerModel, savedPlayerKey)
+        save(openings, savedOpeningsKey)
+    }
+
+    private func save<T: Encodable>(_ value: T, _ key: String) {
+        if let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) }
+    }
+
+    private func load<T: Decodable>(_ key: String) -> T? {
+        defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(T.self, from: $0) }
+    }
+
+    /// How long the computer seems to think before moving: quick in the opening and for obvious
+    /// replies, longer when the choice is hard. Kept under four seconds so the move, carried
+    /// across at a human pace, is on the board within five.
+    static func humanThinkingTime(moveNumber: Int, difficulty: Double?) -> Duration {
+        let hard = min(max(difficulty ?? .random(in: 0...1), 0), 1)
+        let seconds = moveNumber < 6 ? Double.random(in: 0.6...1.5)
+            : min(0.7 + 2.3 * hard + .random(in: -0.2...0.8), 3.6)
+        return .milliseconds(Int(max(seconds, 0.6) * 1000))
     }
 
     private static func players(in data: Data) -> ChessPlayers {

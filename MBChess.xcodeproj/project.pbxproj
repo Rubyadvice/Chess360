@@ -403,6 +403,12 @@
 		B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000002 /* Mobile/ChessClockView.swift */; };
 		B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000003 /* Mobile/TableClockNode.swift */; };
 		B7C400000000000000000014 /* Mobile/MovePredictor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C400000000000000000004 /* Mobile/MovePredictor.swift */; };
+		B7C500000000000000000017 /* Mobile/Engine/FunSearch.cpp in Sources */ = {isa = PBXBuildFile; fileRef = B7C500000000000000000001 /* Mobile/Engine/FunSearch.cpp */; settings = {COMPILER_FLAGS = "-O2"; }; };
+		B7C500000000000000000018 /* Mobile/Engine/HumanModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C500000000000000000002 /* Mobile/Engine/HumanModel.swift */; };
+		B7C500000000000000000019 /* Mobile/Engine/PlayerModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C500000000000000000003 /* Mobile/Engine/PlayerModel.swift */; };
+		B7C500000000000000000020 /* Mobile/Engine/OpeningBook.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C500000000000000000004 /* Mobile/Engine/OpeningBook.swift */; };
+		B7C500000000000000000021 /* Mobile/Engine/FunDirector.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7C500000000000000000005 /* Mobile/Engine/FunDirector.swift */; };
+		B7C500000000000000000023 /* Mobile/Engine/Openings.json in Resources */ = {isa = PBXBuildFile; fileRef = B7C500000000000000000007 /* Mobile/Engine/Openings.json */; };
 		D71B7D5D19E5D6FC00CB06F5 /* AppKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 29B97324FDCFA39411CA2CEA /* AppKit.framework */; };
 		D73E3F281B5FE9EF002BCF37 /* SystemConfiguration.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D73E3F271B5FE9EF002BCF37 /* SystemConfiguration.framework */; };
 		D74735DE1AC9A07D00AB3466 /* CoreFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D74735DD1AC9A07D00AB3466 /* CoreFoundation.framework */; };
@@ -644,8 +650,8 @@
 		B7C100000000000000000031 /* MobileUITests/ChessMobileUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MobileUITests/ChessMobileUITests.swift; sourceTree = SOURCE_ROOT; };
 		B7C100000000000000000032 /* ChessMobileUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ChessMobileUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B7C200000000000000000001 /* Mobile/WoodenChessBoard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/WoodenChessBoard.swift; sourceTree = SOURCE_ROOT; };
-		B7C200000000000000000002 /* Meshes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Meshes; path = Resources/Meshes; sourceTree = SOURCE_ROOT; };
-		B7C200000000000000000003 /* Wood */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Wood; path = Styles/Wood; sourceTree = SOURCE_ROOT; };
+		B7C200000000000000000002 /* Meshes */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Meshes; path = Mobile/Art/Meshes; sourceTree = SOURCE_ROOT; };
+		B7C200000000000000000003 /* Wood */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Wood; path = Mobile/Art/Wood; sourceTree = SOURCE_ROOT; };
 		B7C300000000000000000001 /* Materials.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = Materials.metal; sourceTree = "<group>"; };
 		B7C300000000000000000002 /* AnalysisMaterialTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalysisMaterialTheme.swift; sourceTree = "<group>"; };
 		B7C300000000000000000003 /* LightingEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LightingEngine.swift; sourceTree = "<group>"; };
@@ -669,6 +675,13 @@
 		B7C400000000000000000002 /* Mobile/ChessClockView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/ChessClockView.swift; sourceTree = SOURCE_ROOT; };
 		B7C400000000000000000003 /* Mobile/TableClockNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/TableClockNode.swift; sourceTree = SOURCE_ROOT; };
 		B7C400000000000000000004 /* Mobile/MovePredictor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/MovePredictor.swift; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000001 /* Mobile/Engine/FunSearch.cpp */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.cpp; path = Mobile/Engine/FunSearch.cpp; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000002 /* Mobile/Engine/HumanModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/Engine/HumanModel.swift; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000003 /* Mobile/Engine/PlayerModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/Engine/PlayerModel.swift; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000004 /* Mobile/Engine/OpeningBook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/Engine/OpeningBook.swift; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000005 /* Mobile/Engine/FunDirector.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Mobile/Engine/FunDirector.swift; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000006 /* Mobile/Engine/FunSearch.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = Mobile/Engine/FunSearch.h; sourceTree = SOURCE_ROOT; };
+		B7C500000000000000000007 /* Mobile/Engine/Openings.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = Mobile/Engine/Openings.json; sourceTree = SOURCE_ROOT; };
 		CA51FF1E1768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/Board.xib; sourceTree = "<group>"; };
 		CA51FF1F1768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/About.xib; sourceTree = "<group>"; };
 		CA51FF201768EBCE00C0EFD7 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/MainMenu.xib; sourceTree = "<group>"; };
@@ -1197,6 +1210,13 @@
 				B7C400000000000000000002 /* Mobile/ChessClockView.swift */,
 				B7C400000000000000000003 /* Mobile/TableClockNode.swift */,
 				B7C400000000000000000004 /* Mobile/MovePredictor.swift */,
+				B7C500000000000000000001 /* Mobile/Engine/FunSearch.cpp */,
+				B7C500000000000000000002 /* Mobile/Engine/HumanModel.swift */,
+				B7C500000000000000000003 /* Mobile/Engine/PlayerModel.swift */,
+				B7C500000000000000000004 /* Mobile/Engine/OpeningBook.swift */,
+				B7C500000000000000000005 /* Mobile/Engine/FunDirector.swift */,
+				B7C500000000000000000006 /* Mobile/Engine/FunSearch.h */,
+				B7C500000000000000000007 /* Mobile/Engine/Openings.json */,
 				B7C100000000000000000003 /* Mobile/MobileChessCore.mm */,
 				B7C100000000000000000004 /* Mobile/MobileChessCore.h */,
 				B7C100000000000000000005 /* Mobile/MobileChess-Bridging-Header.h */,
@@ -1701,6 +1721,7 @@
 			files = (
 				B7C200000000000000000012 /* Meshes in Resources */,
 				B7C200000000000000000013 /* Wood in Resources */,
+				B7C500000000000000000023 /* Mobile/Engine/Openings.json in Resources */,
 				B7C100000000000000000017 /* Mobile/Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -1950,6 +1971,11 @@
 				B7C400000000000000000012 /* Mobile/ChessClockView.swift in Sources */,
 				B7C400000000000000000013 /* Mobile/TableClockNode.swift in Sources */,
 				B7C400000000000000000014 /* Mobile/MovePredictor.swift in Sources */,
+				B7C500000000000000000017 /* Mobile/Engine/FunSearch.cpp in Sources */,
+				B7C500000000000000000018 /* Mobile/Engine/HumanModel.swift in Sources */,
+				B7C500000000000000000019 /* Mobile/Engine/PlayerModel.swift in Sources */,
+				B7C500000000000000000020 /* Mobile/Engine/OpeningBook.swift in Sources */,
+				B7C500000000000000000021 /* Mobile/Engine/FunDirector.swift in Sources */,
 				B7C100000000000000000013 /* Mobile/MobileChessCore.mm in Sources */,
 				B7C100000000000000000018 /* Sources/MBCBoard.mm in Sources */,
 				B7C100000000000000000019 /* Sources/MBCMoveGenerator.mm in Sources */,

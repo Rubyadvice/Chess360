@@ -12,3 +12,6 @@ ChessOptional.xcconfig
 /sjeng/books/*.db
 /sjeng/books/*.lrn
 /Mobile/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+
+# Locally built apps
+*.app/

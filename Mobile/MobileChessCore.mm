@@ -2,6 +2,8 @@
 
 #import "MBCBoard.h"
 #import "MBCMoveGenerator.h"
+#include "Engine/FunSearch.h"
+#include <memory>
 
 static NSString *ReadGameString(NSDictionary *game, NSString *key)
 {
@@ -202,7 +204,65 @@ static int SearchPV(MBCBoard *board, MBCVariant variant, int depth, int alpha, i
     return alpha;
 }
 
+static NSString *Text(const fun::Move &move) { return @(move.text().c_str()); }
+
+@implementation EngineCandidate
+
+- (instancetype)initWithCandidate:(const fun::Candidate &)candidate position:(fun::Position &)position
+{
+    if ((self = [super init])) {
+        _move = Text(candidate.move);
+        _score = candidate.score;
+        if (candidate.score > fun::kMateBound)
+            _mate = (fun::kMate - candidate.score + 1) / 2;
+        else if (candidate.score < -fun::kMateBound)
+            _mate = -(fun::kMate + candidate.score) / 2;
+        NSMutableArray *depths = [NSMutableArray array], *line = [NSMutableArray array];
+        for (int score : candidate.byDepth)
+            [depths addObject:@(score)];
+        for (const fun::Move &move : candidate.line)
+            [line addObject:Text(move)];
+        _byDepth = depths;
+        _line = line;
+        fun::Undo undo;
+        if (position.make(candidate.move, undo)) {
+            _enPrise = position.exchange(candidate.move.to, position.side);
+            _givesCheck = position.inCheck();
+            position.unmake(candidate.move, undo);
+        }
+    }
+    return self;
+}
+
+@end
+
+@implementation EngineView
+
+- (instancetype)initWithAnalysis:(const fun::Analysis &)analysis position:(fun::Position &)position
+{
+    if ((self = [super init])) {
+        NSMutableArray *moves = [NSMutableArray array];
+        for (const fun::Candidate &candidate : analysis.moves)
+            [moves addObject:[[EngineCandidate alloc] initWithCandidate:candidate position:position]];
+        _moves = moves;
+        static const MBCPieceCode codes[] = {EMPTY, PAWN, KNIGHT, BISHOP, ROOK, QUEEN, KING};
+        NSMutableData *squares = [NSMutableData dataWithLength:64];
+        uint8_t *bytes = (uint8_t *)squares.mutableBytes;
+        for (int i = 0; i < 64; ++i)
+            if (int piece = position.board[i])
+                bytes[i] = uint8_t(piece > 0 ? White(codes[piece]) : Black(codes[-piece]));
+        _squares = squares;
+        _whiteToMove = position.side == 0;
+        _inCheck = position.inCheck();
+        _occurrences = position.repetitions();
+    }
+    return self;
+}
+
+@end
+
 @implementation MobileChessCore {
+    std::unique_ptr<fun::Searcher> _searcher;
     MBCBoard *_board;
     MBCVariant _variant;
     NSArray<NSString *> *_legalMoves;
@@ -222,6 +282,7 @@ static int SearchPV(MBCBoard *board, MBCVariant variant, int depth, int alpha, i
 - (NSInteger)variant { return _variant; }
 - (BOOL)whiteToMove { return [_board whiteToMove]; }
 - (NSInteger)moveCount { return [_board numMoves]; }
+- (BOOL)startsNormally { return !_board.initialFen.length; }
 - (NSString *)lastMove { return MoveLine([_board lastMove]); }
 - (NSString *)result { return _savedResult ?: GameResult(_board, _variant, self.legalMoves); }
 
@@ -425,6 +486,24 @@ static BOOL IsFinishedResult(NSString *result)
         best = candidate;
     }
     return best;
+}
+
+- (EngineView *)candidateMovesAfter:(NSArray<NSString *> *)line nodes:(NSInteger)nodes
+{
+    if (_variant != kVarNormal)
+        return nil;
+    fun::Position position;
+    if (_board.initialFen && !position.setFEN(_board.initialFen.UTF8String))
+        return nil;
+    // Replayed from the start, so repetitions are known.
+    for (NSString *move in [self.moveNotations arrayByAddingObjectsFromArray:line])
+        if (!position.play(move.UTF8String))
+            return nil;
+    if (!_searcher)
+        _searcher = std::make_unique<fun::Searcher>();
+    fun::Limits limits;
+    limits.nodes = int(MAX(nodes, 1000));
+    return [[EngineView alloc] initWithAnalysis:_searcher->analyse(position, limits) position:position];
 }
 
 - (NSDictionary<NSString *, id> *)analyzeWithDepth:(NSInteger)maxDepth nodes:(NSInteger)budget

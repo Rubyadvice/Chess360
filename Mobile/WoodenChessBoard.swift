@@ -318,8 +318,9 @@ final class WoodenBoardScene: SCNView {
             let element = boardSquares[index]
             element.accessibilityLabel = piece.map { "\(coordinate), \($0.white ? "White" : "Black") \($0.name)" }
                 ?? "\(coordinate), empty"
-            element.accessibilityValue = selected ? "Selected"
-                : destination ? "Legal destination" : hint ? "Suggested move" : nil
+            // Said aloud even where the board shows no mark for it.
+            element.accessibilityValue = game.selectedSquare == index ? "Selected"
+                : game.destinations.contains(index) ? "Legal destination" : hint ? "Suggested move" : nil
         }
         if lightRig != nil {
             let arrival = animate ? choreograph(departed: departed, arrived: arrived) : nil
