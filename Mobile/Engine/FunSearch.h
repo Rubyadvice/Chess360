@@ -1,7 +1,9 @@
 #pragma once
 
 #include <array>
+#include <chrono>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -90,11 +92,22 @@ struct Analysis {
     int nodes = 0;
 };
 
+/// The single best move, for playing at full strength.
+struct Choice {
+    Move move;
+    int score = 0;                  // centipawns for the side to move
+    int depth = 0;                  // last depth begun with a usable answer
+    int nodes = 0;
+};
+
 /// Keeps its hash table between calls, so looking at a move's replies after scoring it is cheap.
 class Searcher {
 public:
     explicit Searcher(int hashBits = 17);
     Analysis analyse(Position position, const Limits &limits);
+    /// Looks for the best move alone, as deep as `seconds` allow. `cancelled` is asked often and
+    /// ends the search early.
+    Choice best(Position position, double seconds, const std::function<bool()> &cancelled = nullptr);
 
 private:
     struct Entry { uint64_t key; int16_t score; uint8_t from, to; int8_t promotion, depth, bound; };
@@ -103,12 +116,18 @@ private:
     int search(Position &p, int depth, int ply, int alpha, int beta, bool allowNull, Line *line);
     int quiesce(Position &p, int ply, int alpha, int beta);
     void order(const Position &p, Move *moves, int *scores, int count, const Move &first, int ply) const;
-    bool stopped() const { return nodes >= limit; }
+    bool stopped() { return nodes >= limit || (timed && outOfTime()); }
+    bool outOfTime();
 
     std::vector<Entry> table;
     int history_[2][64][64];
     Move killers[64][2];
     int nodes = 0, limit = 0;
+    // Only while `best` runs.
+    bool timed = false, halted = false;
+    int nextLook = 0;
+    std::chrono::steady_clock::time_point deadline;
+    std::function<bool()> cancelled;
 };
 
 }

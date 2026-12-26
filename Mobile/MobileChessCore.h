@@ -55,6 +55,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// Scores every legal move with the fast search, `line` moves on from the current position
 /// (empty for the position itself). Standard chess only; nil for other variants or a bad line.
 - (nullable EngineView *)candidateMovesAfter:(NSArray<NSString *> *)line nodes:(NSInteger)nodes;
+/// The strongest move the fast search finds in `seconds`. Standard chess only; nil for other
+/// variants or when there is no move. `cancelled` is asked often and ends the search early.
+- (nullable NSString *)strongestMoveWithin:(NSTimeInterval)seconds cancelled:(nullable BOOL (^)(void))cancelled;
 /// Analysis search of the current position, for Analysis Mode. Keys:
 /// "score" (NSNumber, centipawns from White's view; |score| >= 49000 is a forced mate),
 /// "mate" (NSNumber, moves to mate: + White mates, - Black mates, 0 none),

@@ -690,4 +690,74 @@ Analysis Searcher::analyse(Position p, const Limits &limits) {
     return result;
 }
 
+bool Searcher::outOfTime() {
+    if (halted || nodes < nextLook) return halted;
+    nextLook = nodes + 2048;
+    halted = std::chrono::steady_clock::now() >= deadline || (cancelled && cancelled());
+    return halted;
+}
+
+Choice Searcher::best(Position p, double seconds, const std::function<bool()> &stop) {
+    using Clock = std::chrono::steady_clock;
+    Choice choice;
+    std::vector<Move> moves = p.legalMoves();
+    if (moves.empty()) return choice;
+    choice.move = moves[0];
+    if (moves.size() == 1) return choice;
+    const auto start = Clock::now();
+    const auto allowed = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(seconds));
+    nodes = 0;
+    limit = 1 << 30;
+    nextLook = 0;
+    halted = false;
+    timed = true;
+    deadline = start + allowed;
+    cancelled = stop;
+    for (auto &k : killers) k[0] = k[1] = Move();
+    for (auto &a : history_) for (auto &b : a) for (int &h : b) h /= 8;
+    Undo u;
+    for (int depth = 1; depth < 60 && !stopped(); ++depth) {
+        // Expect about the same score as last time, and widen the net if that proves wrong.
+        int margin = depth >= 5 && abs(choice.score) < kMateBound ? 35 : 2 * kMate;
+        int low = std::max(choice.score - margin, -kMate), high = std::min(choice.score + margin, kMate);
+        for (;;) {
+            int alpha = low, top = -kMate;
+            size_t found = 0;
+            for (size_t i = 0; i < moves.size(); ++i) {
+                p.make(moves[i], u);
+                int s;
+                if (i == 0) s = -search(p, depth - 1, 1, -high, -alpha, true, nullptr);
+                else {
+                    s = -search(p, depth - 1, 1, -alpha - 1, -alpha, true, nullptr);
+                    if (s > alpha && s < high && !stopped()) s = -search(p, depth - 1, 1, -high, -alpha, true, nullptr);
+                }
+                p.unmake(moves[i], u);
+                if (stopped()) break;
+                if (s > top) { top = s; found = i; }
+                if (s > alpha) {
+                    alpha = s;
+                    // Better than the last depth's answer, so worth having even if time runs out.
+                    choice.move = moves[i];
+                    choice.score = s;
+                    choice.depth = depth;
+                }
+                if (alpha >= high) break;
+            }
+            // The likeliest move is looked at first next time.
+            std::rotate(moves.begin(), moves.begin() + found, moves.begin() + found + 1);
+            if (stopped()) break;
+            if (top <= low && low > -kMate) low = -kMate;
+            else if (top >= high && high < kMate) high = kMate;
+            else break;
+        }
+        // A forced mate seen to its end, or too little time left to finish another pass.
+        if (abs(choice.score) > kMateBound && kMate - abs(choice.score) <= depth) break;
+        if (Clock::now() - start > allowed * 6 / 10) break;
+    }
+    timed = false;
+    cancelled = nullptr;
+    choice.nodes = nodes;
+    return choice;
+}
+
 }

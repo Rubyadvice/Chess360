@@ -513,6 +513,8 @@ struct GameTableBoardView: UIViewRepresentable {
     @ObservedObject var game: ChessGame
     let flipped: Bool
     let coordinates: Bool
+    var tapsMove = true
+    var assistsMoves = false
     let baked: BakedTheme?
     let boardRect: CGRect
     /// Side / Standard / Top requests from the view buttons.
@@ -539,7 +541,9 @@ struct GameTableBoardView: UIViewRepresentable {
         view.onTap = { game.tap($0) }
         view.onDrag = { game.drag(from: $0, to: $1) }
         view.canGrab = { game.canPickUp($0) }
-        view.predictsMoves = true
+        view.isLive = true
+        view.tapsMove = tapsMove
+        view.assistsMoves = assistsMoves
         view.boardRect = boardRect
         if context.coordinator.cameraRequestID != cameraRequest.id {
             context.coordinator.cameraRequestID = cameraRequest.id

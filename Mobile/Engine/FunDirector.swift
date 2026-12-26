@@ -9,6 +9,8 @@ struct FunDirector: Sendable {
     enum Tuning {
         /// Nodes for the first look, and for each reply looked into.
         static let nodes = 260_000
+        /// How long the Full Strength opponent may think about one move.
+        static let fullStrengthSeconds = 5.0
         static let replyNodes = 45_000
         /// Moves drawn from what a person might play, to choose the most fun among.
         static let draws = 7
@@ -225,6 +227,21 @@ struct FunDirector: Sendable {
         }
         return Decision(move: choice.move, difficulty: min(spread * 1.6, 1), gift: choice.gift, family: nil,
                         playerChance: choice.playerChance, loss: choice.loss, standing: choice.standing)
+    }
+
+    /// The Full Strength opponent: a sound opening, then the best move it can find in `seconds`.
+    /// No mistakes on purpose, no presents, no adapting. `cancelled` ends the search early.
+    func strongest<R: RandomNumberGenerator>(in core: MobileChessCore, memory: Memory, record: OpeningBook.Record,
+                                             seconds: Double = Tuning.fullStrengthSeconds, cancelled: (() -> Bool)? = nil,
+                                             using random: inout R) -> Decision? {
+        let played = core.moveNotations
+        if core.variant == 0, core.startsNormally,
+           let line = book.move(after: played, tier: Tuning.tiers.count, family: memory.family, record: record, strict: true, using: &random),
+           core.legalMoves.contains(line.moves[played.count]) {
+            return Decision(move: line.moves[played.count], difficulty: 0.1, gift: nil, family: line.family, playerChance: nil)
+        }
+        return core.strongestMove(within: seconds, cancelled: cancelled)
+            .map { Decision(move: $0, difficulty: 0, gift: nil, family: nil, playerChance: nil) }
     }
 
     /// Centipawns with mates brought into range.

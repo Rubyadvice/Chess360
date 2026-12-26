@@ -10,6 +10,8 @@ struct PlayerModel: Codable, Equatable, Sendable {
         static let ratings = Array(stride(from: 400.0, through: 2400, by: 100))
         static let startRating = 900.0
         static let startSpread = 420.0
+        /// How far off a rating the player gives may be: sites and federations differ by this much.
+        static let knownSpread = 150.0
         /// Moves in one game aren't independent evidence.
         static let moveWeight = 0.75
         /// How much a move in one phase says about the others.
@@ -25,6 +27,9 @@ struct PlayerModel: Codable, Equatable, Sendable {
         /// it won well over half its games against simulated people.
         static let startEdge = -640.0
         static let edgeLimits = -1200.0...500.0
+        /// The same for a player who gave their rating. Simulated careers settled lower for weaker
+        /// players and higher for stronger ones.
+        static func startEdge(knowing rating: Double) -> Double { -750 + 0.27 * (rating - 600) }
         /// How far one result moves it: early on, and once settled.
         static let firstStep = 260.0
         static let step = 100.0
@@ -50,10 +55,27 @@ struct PlayerModel: Codable, Equatable, Sendable {
     private(set) var games = 0
     /// How far above the player's rating the opponent plays.
     private(set) var edge = Tuning.startEdge
+    /// The Elo the player gave, if they did. Only where learning started from: play moves on from it.
+    private(set) var knownRating: Int?
 
-    init() {
-        let start = Tuning.ratings.map { -pow(($0 - Tuning.startRating) / Tuning.startSpread, 2) / 2 }
-        belief = Array(repeating: start, count: GamePhase.allCases.count)
+    init() { belief = Self.belief(around: Tuning.startRating, spread: Tuning.startSpread) }
+
+    init(knownRating: Int) {
+        let rating = min(max(Double(knownRating), Tuning.ratings.first!), Tuning.ratings.last!)
+        belief = Self.belief(around: rating, spread: Tuning.knownSpread)
+        edge = Tuning.startEdge(knowing: rating)
+        self.knownRating = knownRating
+    }
+
+    private static func belief(around rating: Double, spread: Double) -> [[Double]] {
+        Array(repeating: Tuning.ratings.map { -pow(($0 - rating) / spread, 2) / 2 }, count: GamePhase.allCases.count)
+    }
+
+    /// Starts over from a rating the player gives. The same one again changes nothing, and taking
+    /// it away keeps what has been learned.
+    mutating func setKnownRating(_ rating: Int?) {
+        guard rating != knownRating else { return }
+        if let rating { self = PlayerModel(knownRating: rating) } else { knownRating = nil }
     }
 
     struct Estimate: Equatable, Sendable { let rating: Double, spread: Double }

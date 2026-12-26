@@ -488,17 +488,39 @@ static BOOL IsFinishedResult(NSString *result)
     return best;
 }
 
-- (EngineView *)candidateMovesAfter:(NSArray<NSString *> *)line nodes:(NSInteger)nodes
+/// The current position and `line` moves on, for the fast search. False if it can't be played there.
+- (BOOL)setUp:(fun::Position &)position after:(NSArray<NSString *> *)line
 {
     if (_variant != kVarNormal)
-        return nil;
-    fun::Position position;
+        return NO;
     if (_board.initialFen && !position.setFEN(_board.initialFen.UTF8String))
-        return nil;
+        return NO;
     // Replayed from the start, so repetitions are known.
     for (NSString *move in [self.moveNotations arrayByAddingObjectsFromArray:line])
         if (!position.play(move.UTF8String))
-            return nil;
+            return NO;
+    return YES;
+}
+
+- (NSString *)strongestMoveWithin:(NSTimeInterval)seconds cancelled:(BOOL (^)(void))cancelled
+{
+    fun::Position position;
+    if (![self.result isEqualToString:@"*"] || ![self setUp:position after:@[]])
+        return nil;
+    // Searching deep needs a far bigger table than sizing up moves does (16 MB).
+    fun::Searcher searcher(20);
+    std::function<bool()> stop;
+    if (cancelled)
+        stop = [cancelled] { return bool(cancelled()); };
+    fun::Choice choice = searcher.best(position, seconds, stop);
+    return choice.move.valid() ? @(choice.move.text().c_str()) : nil;
+}
+
+- (EngineView *)candidateMovesAfter:(NSArray<NSString *> *)line nodes:(NSInteger)nodes
+{
+    fun::Position position;
+    if (![self setUp:position after:line])
+        return nil;
     if (!_searcher)
         _searcher = std::make_unique<fun::Searcher>();
     fun::Limits limits;

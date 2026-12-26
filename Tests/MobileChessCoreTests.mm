@@ -86,6 +86,43 @@ static void TestFastSearch(void)
         total += analysis.nodes;
     }
     double seconds = CFAbsoluteTimeGetCurrent() - started;
+
+    // Full strength: finds forced mates, keeps to its time, and stops when told to.
+    struct { const char *fen, *move; } puzzles[] = {
+        {"6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", "d1d8"},                                 // back rank
+        {"r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1", "h5f7"},   // scholar's mate
+        {"kbK5/pp6/1P6/8/8/8/8/R7 w - - 0 1", "a1a6"},                                     // Morphy: mate in two
+        {"r5rk/5p1p/5R2/4B3/8/8/7P/7K w - - 0 1", "f6a6"},                                 // mate in three
+    };
+    fun::Searcher strong(20);
+    for (auto &puzzle : puzzles) {
+        fun::Position position;
+        position.setFEN(puzzle.fen);
+        fun::Choice choice = strong.best(position, 3);
+        Require(choice.move.text() == puzzle.move && choice.score > fun::kMateBound,
+                [NSString stringWithFormat:@"Mates: %s, not %s", puzzle.move, choice.move.text().c_str()]);
+    }
+    int deep = 0;
+    long searched = 0;
+    double longest = 0;
+    for (auto &test : counts) {
+        fun::Position position;
+        position.setFEN(test.fen);
+        started = CFAbsoluteTimeGetCurrent();
+        fun::Choice choice = strong.best(position, 0.5);
+        longest = MAX(longest, CFAbsoluteTimeGetCurrent() - started);
+        auto legal = position.legalMoves();
+        Require(std::find(legal.begin(), legal.end(), choice.move) != legal.end(), @"Plays a legal move");
+        deep += choice.depth;
+        searched += choice.nodes;
+    }
+    Require(longest < 0.7, @"Keeps to its time");
+    MobileChessCore *opening = [[MobileChessCore alloc] initWithVariant:0];
+    started = CFAbsoluteTimeGetCurrent();
+    Require([opening.legalMoves containsObject:[opening strongestMoveWithin:10 cancelled:^{ return YES; }]] &&
+                CFAbsoluteTimeGetCurrent() - started < 0.5, @"Stops when cancelled, with a move in hand");
+    Require(![[[MobileChessCore alloc] initWithVariant:1] strongestMoveWithin:1 cancelled:nil], @"Standard chess only");
+    printf("Full strength: average depth %.1f in half a second (%ld nodes)\n", deep / 6.0, searched / 6);
     printf("Fast search: %d positions agree; average depth %.1f in %.0f ms (%.1f M nodes/s)\n", positions,
            depths / 6.0, seconds / 6 * 1000, total / seconds / 1e6);
 }

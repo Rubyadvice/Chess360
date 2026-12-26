@@ -31,8 +31,8 @@ enum ChessPlayers: Int, CaseIterable, Identifiable {
 }
 
 enum ChessLevel: Int, CaseIterable, Identifiable {
-    case casual, club, advanced, matched
-    static let allCases: [ChessLevel] = [.matched, .casual, .club, .advanced]
+    case casual, club, advanced, matched, full
+    static let allCases: [ChessLevel] = [.matched, .casual, .club, .advanced, .full]
     var id: Int { rawValue }
     var title: String {
         switch self {
@@ -40,13 +40,15 @@ enum ChessLevel: Int, CaseIterable, Identifiable {
         case .casual: "Casual"
         case .club: "Club"
         case .advanced: "Advanced"
+        case .full: "Full Strength"
         }
     }
 
-    /// The player this level is an even game for; nil when it follows the player.
+    /// The player this level is an even game for; nil when it follows the player, or plays its
+    /// best whoever they are.
     var rating: Double? {
         switch self {
-        case .matched: nil
+        case .matched, .full: nil
         case .casual: 700
         case .club: 1200
         case .advanced: 1700
@@ -54,7 +56,13 @@ enum ChessLevel: Int, CaseIterable, Identifiable {
     }
 
     /// How hard to search in the variants the fun engine doesn't play.
-    var searchLevel: Int { self == .matched ? ChessLevel.club.rawValue : rawValue }
+    var searchLevel: Int {
+        switch self {
+        case .matched: ChessLevel.club.rawValue
+        case .full: ChessLevel.advanced.rawValue
+        default: rawValue
+        }
+    }
 }
 
 struct ChessPiece: Equatable {
@@ -239,7 +247,10 @@ final class ChessGame: ObservableObject {
         scheduleComputerIfNeeded()
     }
 
-    func newGame(variant: ChessVariant, players: ChessPlayers, level: ChessLevel) {
+    /// The Elo the player gave for "Matches you".
+    var knownRating: Int? { playerModel.knownRating }
+
+    func newGame(variant: ChessVariant, players: ChessPlayers, level: ChessLevel, knownRating: Int?) {
         cancelSearch()
         core = MobileChessCore(variant: variant.rawValue)
         self.variant = variant
@@ -249,7 +260,7 @@ final class ChessGame: ObservableObject {
         timeForfeit = false
         gameID = UUID()
         clearSelection()
-        startLearningAfresh()
+        startLearningAfresh { $0.setKnownRating(knownRating) }
         refresh()
         persist()
         scheduleComputerIfNeeded()
@@ -320,7 +331,8 @@ final class ChessGame: ObservableObject {
         selectedSquare = source
         selectedReserve = nil
         hint = nil
-        _ = chooseDestination(destination)
+        // Dropped somewhere it can't go: the piece is back where it was, and no longer chosen.
+        if !chooseDestination(destination) { clearSelection() }
     }
 
     func chooseReserve(_ piece: ChessPiece) {
@@ -497,9 +509,11 @@ final class ChessGame: ObservableObject {
             // The last game may still be sinking in.
             await self?.learning?.value
             guard let model = self?.playerModel else { return }
-            let thought = await Task.detached(priority: .userInitiated) {
+            let work = Task.detached(priority: .userInitiated) {
                 Self.think(snapshot, forHint: forHint, level: level, model: model, lesson: lesson, memory: memory, openings: openings)
-            }.value
+            }
+            // A long search stops as soon as its move is no longer wanted.
+            let thought = await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
             // Think like a person: never instantly, never on a metronome, never long.
             let pause = forHint ? Duration.zero : Self.humanThinkingTime(moveNumber: ply, difficulty: thought.decision?.difficulty)
             let remaining = pause - (ContinuousClock.now - started)
@@ -552,6 +566,12 @@ final class ChessGame: ObservableObject {
         if let lesson { thought.model = learn(lesson, from: snapshot, into: model) }
         let known = thought.model
         var random = SystemRandomNumberGenerator()
+        if level == .full {
+            thought.decision = FunDirector(book: .shared).strongest(in: worker, memory: memory, record: openings,
+                                                                    cancelled: { Task.isCancelled }, using: &random)
+            thought.move = thought.decision?.move ?? worker.bestMove(atLevel: level.searchLevel)
+            return thought
+        }
         thought.decision = FunDirector(book: .shared).choose(in: worker, memory: memory, record: openings, levels: { phase in
             let player = level.rating ?? known.estimate(phase).rating
             let edge = level.rating == nil ? known.edge : PlayerModel.Tuning.startEdge
@@ -580,7 +600,7 @@ final class ChessGame: ObservableObject {
     /// Only a person's games of standard chess against the computer say anything.
     private var learns: Bool { variant == .standard && players.whiteHuman != players.blackHuman }
 
-    private func startLearningAfresh() {
+    private func startLearningAfresh(_ adjust: @escaping (inout PlayerModel) -> Void = { _ in }) {
         memory = FunDirector.Memory()
         unlearned = nil
         hintedPly = nil
@@ -591,6 +611,7 @@ final class ChessGame: ObservableObject {
             await last?.value
             guard let self, !Task.isCancelled else { return }
             self.playerModel.abandon()
+            adjust(&self.playerModel)
             self.saveLearning()
         }
     }

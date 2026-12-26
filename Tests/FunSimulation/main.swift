@@ -6,6 +6,8 @@
 //   Tests/run-fun-simulation.sh shuffles [games]    moves without a point, with and without the rule
 //   Tests/run-fun-simulation.sh collapses [games]   games where it fell to pieces, before and after the fix
 //   Tests/run-fun-simulation.sh review <file>       the opponent's moves in a game saved from the app
+//   Tests/run-fun-simulation.sh known [careers]     first games with and without giving an Elo
+//   Tests/run-fun-simulation.sh strength [games] [seconds]   Full Strength against the other levels
 //   Tests/run-fun-simulation.sh gifts [games]       every deliberate mistake, to read by eye
 //
 // The simulated people come from the same HumanModel the opponent uses to understand you. So
@@ -58,6 +60,40 @@ func isDead(_ core: MobileChessCore, _ position: ScoredPosition?) -> Bool {
     return pieces.isEmpty || (pieces.count == 1 && (3...4).contains(pieces[0] & 7))
 }
 
+/// Full Strength against the adapting opponent set to its limit, and against Advanced.
+func strength(games: Int, seconds: Double) {
+    let rivals: [(String, FunDirector.Levels)] = [
+        ("limit of Matches You", .init(opponent: 2400, player: 2400)),
+        ("Advanced", .init(opponent: 1700 + PlayerModel.Tuning.startEdge, player: 1700))
+    ]
+    let scores = Box([String: [Double]]())
+    parallel(rivals.count * games) { i in
+        let (name, levels) = rivals[i % rivals.count], strongIsWhite = (i / rivals.count).isMultiple(of: 2)
+        var random = Seeded(i)
+        let core = MobileChessCore(variant: 0), director = FunDirector(book: book)
+        var memory = FunDirector.Memory(), dead = false
+        while core.result == "*" {
+            if isDead(core, core.candidateMoves(after: [], nodes: 1000).map(ScoredPosition.init)) { dead = true; break }
+            let decision = core.whiteToMove == strongIsWhite
+                ? director.strongest(in: core, memory: .init(), record: .init(), seconds: seconds, using: &random)
+                : director.choose(in: core, memory: memory, record: .init(), levels: { _ in levels }, using: &random)
+            guard let decision else { break }
+            if core.whiteToMove != strongIsWhite {
+                if let gift = decision.gift { memory.gifts.append(gift) }
+                memory.losses[core.moveCount] = decision.loss
+                memory.standing = decision.standing
+            }
+            _ = core.play(decision.move)
+        }
+        let score = dead || core.result == "1/2-1/2" ? 0.5 : (core.result == "1-0") == strongIsWhite ? 1.0 : 0
+        scores.with { $0[name, default: []].append(score) }
+    }
+    for (name, list) in scores.with({ $0 }).sorted(by: { $0.key < $1.key }) {
+        let count = { (score: Double) in list.filter { $0 == score }.count }
+        print("against \(name): \(count(1)) won, \(count(0.5)) drawn, \(count(0)) lost  (\(percent(mean(list))), \(seconds) s a move)")
+    }
+}
+
 func calibrate() {
     let ratings = [600.0, 850, 1250, 1600, 2050, 2400], games = 8
     typealias Loss = (lost: Double, move: Int, level: Bool)
@@ -107,8 +143,8 @@ func describe(_ core: MobileChessCore, _ move: String) -> String {
 }
 
 /// One simulated person playing a run of games in a row.
-func career(rating: Double, games: Int, seed: Int) -> [GameReport] {
-    var random = Seeded(seed), model = PlayerModel(), record = OpeningBook.Record(), reports: [GameReport] = []
+func career(rating: Double, games: Int, seed: Int, known: Int? = nil) -> [GameReport] {
+    var random = Seeded(seed), model = known.map(PlayerModel.init(knownRating:)) ?? PlayerModel(), record = OpeningBook.Record(), reports: [GameReport] = []
     let director = FunDirector(book: book, effort: effort)
     for index in 0..<games {
         let core = MobileChessCore(variant: 0), playerWhite = (index + seed).isMultiple(of: 2)
@@ -206,6 +242,28 @@ func career(rating: Double, games: Int, seed: Int) -> [GameReport] {
         reports.append(report)
     }
     return reports
+}
+
+/// The first three games of players who don't give their Elo, who do, and who give one that's
+/// 250 too high (a generous site).
+func known(careers: Int) {
+    let ratings = [600.0, 900, 1200, 1700, 2100]
+    let kinds: [(String, Double?)] = [("no Elo", nil), ("true Elo", 0), ("250 too high", 250)]
+    let all = Box([String: [GameReport]]())
+    parallel(ratings.count * kinds.count * careers) { i in
+        let rating = ratings[i % ratings.count], (name, error) = kinds[i / ratings.count % kinds.count]
+        let reports = career(rating: rating, games: 3, seed: 900 + i, known: error.map { Int(rating + $0) })
+        all.with { $0["\(Int(rating)) \(name)", default: []] += reports }
+    }
+    print("rating, start        player score  estimate off after game 1, 3   edge after 3")
+    for rating in ratings {
+        for (name, _) in kinds {
+            let mine = all.with { $0["\(Int(rating)) \(name)"] ?? [] }
+            let off = { (game: Int) in mean(mine.filter { $0.index == game }.map { abs($0.estimate - rating) }) }
+            print("\(Int(rating)) \(name)".padding(toLength: 22, withPad: " ", startingAt: 0), percent(mean(mine.map(\.score))),
+                  String(format: "        %4.0f, %4.0f                   %+.0f", off(0), off(2), mean(mine.filter { $0.index == 2 }.map(\.edge))))
+        }
+    }
 }
 
 func play(games: Int, ratings: [Double]) {
@@ -349,6 +407,9 @@ func draws(games: Int) {
 
 switch mode {
 case "draws": draws(games: arguments.count > 2 ? Int(arguments[2])! : 40)
+case "known": known(careers: arguments.count > 2 ? Int(arguments[2])! : 12)
+case "strength": strength(games: arguments.dropFirst(2).first.flatMap { Int($0) } ?? 12,
+                          seconds: arguments.dropFirst(3).first.flatMap { Double($0) } ?? 0.3)
 case "review":
     let range = arguments.dropFirst(3).compactMap { Int($0) }
     try review(arguments[2], range.count == 2 ? range[0]...range[1] : nil)

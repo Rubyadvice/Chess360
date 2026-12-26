@@ -47,6 +47,8 @@ struct ChessScreen: View {
     @AppStorage("ChessMobile.woodenBoard") private var woodenBoard = true
     @AppStorage("ChessMobile.coordinates") private var coordinates = true
     @AppStorage("ChessMobile.speak") private var speak = false
+    @AppStorage("ChessMobile.tapToMove") private var tapToMove = true
+    @AppStorage("ChessMobile.moveAssist") private var moveAssist = false
     @State private var flipped = false
     @State private var showNew = false
     @State private var showSettings = false
@@ -78,9 +80,10 @@ struct ChessScreen: View {
         .preferredColorScheme(.dark)
         .tint(accent)
         .sheet(isPresented: $showNew) {
-            NewGameSheet(variant: game.variant, players: game.players, level: game.level) { variant, players, level in
+            NewGameSheet(variant: game.variant, players: game.players, level: game.level,
+                         elo: game.knownRating.map(String.init) ?? "") { variant, players, level, rating in
                 flipped = players == .computerWhite
-                game.newGame(variant: variant, players: players, level: level)
+                game.newGame(variant: variant, players: players, level: level, knownRating: rating)
             }
         }
         .sheet(isPresented: $showSettings) { settingsSheet }
@@ -204,6 +207,8 @@ struct ChessScreen: View {
             let layout = TableLayout(size: fullSize, insets: insets, reserves: game.variant == .crazyhouse)
             ZStack(alignment: .topLeading) {
                 GameTableBoardView(game: game, flipped: flipped, coordinates: coordinates,
+                                   // A piece in reserve is always placed with a tap.
+                                   tapsMove: tapToMove || game.selectedReserve != nil, assistsMoves: moveAssist,
                                    baked: library.baked, boardRect: layout.board,
                                    cameraRequest: cameraRequest,
                                    clock: clock.enabled ? clock : nil,
@@ -561,7 +566,8 @@ struct ChessScreen: View {
                                            startPoint: .top, endPoint: .bottom)
                         }
                 } else {
-                    ChessBoardView(game: game, palette: palette, flipped: flipped, coordinates: coordinates)
+                    ChessBoardView(game: game, palette: palette, flipped: flipped, coordinates: coordinates,
+                                   tapsMove: tapToMove, assistsMoves: moveAssist)
                 }
             }
             .frame(width: size, height: size)
@@ -676,17 +682,41 @@ struct ChessScreen: View {
     private var settingsSheet: some View {
         NavigationStack {
             Form {
-                Picker("Board style", selection: $woodenBoard) {
-                    Text("Classic Wood 3D").tag(true)
-                    Text("Flat").tag(false)
-                }
-                if !woodenBoard {
-                    Picker("Board palette", selection: $palette) {
-                        ForEach(BoardPalette.allCases) { Text($0.rawValue).tag($0) }
+                Section {
+                    Picker("Board", selection: $woodenBoard) {
+                        Text("3D").tag(true)
+                        Text("2D").tag(false)
                     }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("board-style")
+                    if !woodenBoard {
+                        Picker("Board colors", selection: $palette) {
+                            ForEach(BoardPalette.allCases) { Text($0.rawValue).tag($0) }
+                        }
+                    }
+                    Toggle("Show coordinates", isOn: $coordinates)
+                } header: {
+                    Text("Board")
+                } footer: {
+                    if !woodenBoard { Text("The chess clock is only on the 3D table.") }
                 }
-                Toggle("Show coordinates", isOn: $coordinates)
-                Toggle("Speak moves", isOn: $speak)
+                Section {
+                    Toggle("Tap to Move", isOn: $tapToMove)
+                        .accessibilityIdentifier("tap-to-move")
+                } header: {
+                    Text("Moving Pieces")
+                } footer: {
+                    Text("Tap a piece, then tap where it should go. You can always drag pieces too.")
+                }
+                Section {
+                    Toggle("Move Assist", isOn: $moveAssist)
+                        .accessibilityIdentifier("move-assist")
+                } footer: {
+                    Text("Guesses which piece and square you mean when your finger is a little off. When it’s off, you move exactly what you touch.")
+                }
+                Section {
+                    Toggle("Speak moves", isOn: $speak)
+                }
                 Section {
                     Button("Forget How I Play", role: .destructive) { confirmForget = true }
                         .confirmationDialog("Forget how you play?", isPresented: $confirmForget, titleVisibility: .visible) {
@@ -734,36 +764,101 @@ struct ChessScreen: View {
     }
 }
 
+/// The 2D board.
 struct ChessBoardView: View {
     @ObservedObject var game: ChessGame
     let palette: BoardPalette
     let flipped: Bool
     let coordinates: Bool
+    var tapsMove = true
+    var assistsMoves = false
+
+    private struct Carried: Equatable { let source: Int, location: CGPoint }
+    @GestureState private var carried: Carried?
+
+    /// How far a touch may slide and still be a tap.
+    private static let tapSlop: CGFloat = 24
 
     var body: some View {
         GeometryReader { geometry in
             let tile = geometry.size.width / 8
+            let landing = carried.flatMap { landing(for: $0.source, at: $0.location, tile: tile) }
             VStack(spacing: 0) {
                 ForEach(0..<8, id: \.self) { row in
                     HStack(spacing: 0) {
                         ForEach(0..<8, id: \.self) { column in
-                            squareView(row: row, column: column, size: tile)
+                            squareView(row: row, column: column, size: tile, landing: landing)
                         }
                     }
                 }
             }
+            .overlay {
+                // The piece in the player's hand, raised so the finger doesn't hide it.
+                if let carried, let piece = ChessPiece(game.squares[carried.source]) {
+                    glyph(piece, size: tile * 1.35)
+                        .position(x: carried.location.x, y: carried.location.y - tile * 0.35)
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(Rectangle())
             .coordinateSpace(name: "chess-board")
-            .simultaneousGesture(DragGesture(minimumDistance: 10, coordinateSpace: .named("chess-board"))
-                .onEnded { drag in
-                    if let start = square(at: drag.startLocation, tile: tile),
-                       let end = square(at: drag.location, tile: tile) {
-                        game.drag(from: start, to: end)
+            .onTapGesture(coordinateSpace: .named("chess-board")) { tapped(at: $0, tile: tile) }
+            .highPriorityGesture(DragGesture(minimumDistance: 8, coordinateSpace: .named("chess-board"))
+                .updating($carried) { drag, carried, _ in
+                    if let source = carried?.source ?? source(at: drag.startLocation, tile: tile) {
+                        carried = Carried(source: source, location: drag.location)
                     }
-                })
+                }
+                .onEnded { dropped($0, tile: tile) })
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Chessboard")
+    }
+
+    // MARK: Touches
+
+    private var predictor: MovePredictor? { assistsMoves ? MovePredictor(game.boardState) : nil }
+
+    /// The finger in `MovePredictor`'s board space.
+    private func spot(_ point: CGPoint, tile: CGFloat) -> SIMD2<Float> {
+        let spot = SIMD2(Float(point.x / tile) - 4, Float(point.y / tile) - 4)
+        return flipped ? -spot : spot
+    }
+
+    private func source(at point: CGPoint, tile: CGFloat) -> Int? {
+        let touched = square(at: point, tile: tile)
+        if let guess = predictor?.source(near: spot(point, tile: tile), touching: touched) { return guess }
+        return touched.flatMap { game.canPickUp($0) ? $0 : nil }
+    }
+
+    /// The square a carried piece lands on, if it may go there (or home).
+    private func landing(for source: Int, at point: CGPoint, tile: CGFloat) -> Int? {
+        if let predictor { return predictor.destination(for: source, near: spot(point, tile: tile)) ?? source }
+        guard let square = square(at: point, tile: tile) else { return nil }
+        return square == source || game.moveTargets[source]?.contains(square) == true ? square : nil
+    }
+
+    private func tapped(at point: CGPoint, tile: CGFloat) {
+        // A piece in reserve is always placed with a tap.
+        guard tapsMove || game.selectedReserve != nil else { return }
+        if let chosen = game.selectedSquare,
+           let destination = predictor?.destination(for: chosen, near: spot(point, tile: tile)) {
+            game.tap(destination)
+        } else if let square = (game.selectedReserve == nil ? source(at: point, tile: tile) : nil) ?? square(at: point, tile: tile) {
+            game.tap(square)
+        }
+    }
+
+    private func dropped(_ drag: DragGesture.Value, tile: CGFloat) {
+        guard let source = source(at: drag.startLocation, tile: tile) else { return }
+        let destination = landing(for: source, at: drag.location, tile: tile)
+        if let destination, destination != source {
+            game.drag(from: source, to: destination)
+        } else if tapsMove, destination == source, game.selectedSquare != source,
+                  hypot(drag.translation.width, drag.translation.height) < Self.tapSlop {
+            // A tap that wobbled.
+            game.tap(source)
+        }
     }
 
     private func index(row: Int, column: Int) -> Int {
@@ -775,7 +870,7 @@ struct ChessBoardView: View {
         return index(row: Int(point.y / tile), column: Int(point.x / tile))
     }
 
-    private func squareView(row: Int, column: Int, size: CGFloat) -> some View {
+    private func squareView(row: Int, column: Int, size: CGFloat, landing: Int?) -> some View {
         let square = index(row: row, column: column)
         let piece = ChessPiece(game.squares[square])
         let coordinate = ChessMove.name(of: square)
@@ -783,50 +878,49 @@ struct ChessBoardView: View {
         let base = light ? palette.light : palette.dark
         let label = light ? palette.dark.opacity(0.95) : palette.light
         let selected = game.selectedSquare == square
-        let target = game.destinations.contains(square)
+        let target = carried.map { game.moveTargets[$0.source]?.contains(square) == true } ?? game.destinations.contains(square)
         let last = game.lastMove?.source == square || game.lastMove?.destination == square
         let hint = game.hint?.source == square || game.hint?.destination == square
         let checked = game.inCheck && piece?.type == 1 && piece?.white == game.whiteToMove
-        return Button { game.tap(square) } label: {
-            ZStack {
-                base
-                if last { accent.opacity(0.34) }
-                if checked { Color(red: 0.83, green: 0.29, blue: 0.22).opacity(0.76) }
-                if selected { accent.opacity(0.78) }
-                if let piece { glyph(piece, size: size) }
-                if target {
-                    if piece == nil {
-                        Circle().fill(.black.opacity(0.27)).frame(width: size * 0.23)
-                    } else {
-                        Circle().strokeBorder(.black.opacity(0.32), lineWidth: size * 0.075).padding(size * 0.04)
-                    }
-                }
-                if hint {
-                    RoundedRectangle(cornerRadius: 3)
-                        .strokeBorder(Color(red: 1, green: 0.81, blue: 0.37), lineWidth: 3)
-                        .padding(3)
+        return ZStack {
+            base
+            if last { accent.opacity(0.34) }
+            if checked { Color(red: 0.83, green: 0.29, blue: 0.22).opacity(0.76) }
+            if selected || landing == square { accent.opacity(0.78) }
+            if let piece { glyph(piece, size: size).opacity(carried?.source == square ? 0.25 : 1) }
+            if target {
+                if piece == nil {
+                    Circle().fill(.black.opacity(0.27)).frame(width: size * 0.23)
+                } else {
+                    Circle().strokeBorder(.black.opacity(0.32), lineWidth: size * 0.075).padding(size * 0.04)
                 }
             }
-            .overlay(alignment: .topLeading) {
-                if coordinates && column == 0 {
-                    Text(String(coordinate.suffix(1))).padding(2).foregroundStyle(label)
-                        .font(.system(size: max(8, size * 0.16), weight: .bold, design: .monospaced))
-                        .accessibilityHidden(true)
-                }
+            if hint {
+                RoundedRectangle(cornerRadius: 3)
+                    .strokeBorder(Color(red: 1, green: 0.81, blue: 0.37), lineWidth: 3)
+                    .padding(3)
             }
-            .overlay(alignment: .bottomTrailing) {
-                if coordinates && row == 7 {
-                    Text(String(coordinate.prefix(1))).padding(2).foregroundStyle(label)
-                        .font(.system(size: max(8, size * 0.16), weight: .bold, design: .monospaced))
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(width: size, height: size)
         }
-        .buttonStyle(.plain)
+        .overlay(alignment: .topLeading) {
+            if coordinates && column == 0 {
+                Text(String(coordinate.suffix(1))).padding(2).foregroundStyle(label)
+                    .font(.system(size: max(8, size * 0.16), weight: .bold, design: .monospaced))
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if coordinates && row == 7 {
+                Text(String(coordinate.prefix(1))).padding(2).foregroundStyle(label)
+                    .font(.system(size: max(8, size * 0.16), weight: .bold, design: .monospaced))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
         .accessibilityLabel(piece.map { "\(coordinate), \($0.white ? "White" : "Black") \($0.name)" } ?? "\(coordinate), empty")
         .accessibilityValue(selected ? "Selected" : target ? "Legal destination" : hint ? "Suggested move" : "")
         .accessibilityIdentifier("square-\(coordinate)")
+        // VoiceOver always chooses and moves this way, whatever the setting for taps.
+        .accessibilityAction { game.tap(square) }
     }
 
     private func glyph(_ piece: ChessPiece, size: CGFloat) -> some View {
@@ -889,7 +983,13 @@ struct NewGameSheet: View {
     @State var variant: ChessVariant
     @State var players: ChessPlayers
     @State var level: ChessLevel
-    let start: (ChessVariant, ChessPlayers, ChessLevel) -> Void
+    /// The player's own rating, as typed; empty if they don't know it.
+    @State var elo: String
+    let start: (ChessVariant, ChessPlayers, ChessLevel, Int?) -> Void
+
+    private static let eloRange = 100...3200
+    private var asksElo: Bool { players != .twoPlayers && players != .twoComputers && variant == .standard && level == .matched }
+    private var eloIsValid: Bool { elo.isEmpty || Int(elo).map(Self.eloRange.contains) == true }
 
     var body: some View {
         NavigationStack {
@@ -905,15 +1005,52 @@ struct NewGameSheet: View {
                 if players != .twoPlayers {
                     Section {
                         Picker("Computer level", selection: $level) {
-                            ForEach(ChessLevel.allCases) { Text($0.title).tag($0) }
+                            ForEach(ChessLevel.allCases.filter { $0 != .full || variant == .standard }) { Text($0.title).tag($0) }
                         }
                         .accessibilityIdentifier("new-level")
+                        if asksElo {
+                            LabeledContent("Your Elo") {
+                                TextField("Optional", text: $elo)
+                                    .keyboardType(.numberPad)
+                                    .multilineTextAlignment(.trailing)
+                                    .accessibilityLabel("Your Elo")
+                                    .accessibilityIdentifier("your-elo")
+                            }
+                            .onChange(of: elo) { _, typed in
+                                let digits = String(typed.filter { ("0"..."9").contains($0) }.prefix(4))
+                                if digits != typed { elo = digits }
+                            }
+                            // Typing replaces the old number, wherever the tap put the cursor.
+                            .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { note in
+                                guard let field = note.object as? UITextField else { return }
+                                DispatchQueue.main.async {
+                                    field.selectedTextRange = field.textRange(from: field.beginningOfDocument, to: field.endOfDocument)
+                                }
+                            }
+                        }
                     } footer: {
-                        if level == .matched, variant == .standard {
-                            Text("Adapts to you and plays for an exciting game.")
+                        if variant == .standard {
+                            if level == .matched {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("Adapts to you and plays for an exciting game.")
+                                    if asksElo {
+                                        if eloIsValid {
+                                            Text("If you know your Elo, add it to start closer to your level. It keeps adjusting as you play. Changing it starts over from the new number.")
+                                        } else {
+                                            Text("Enter an Elo from \(String(Self.eloRange.lowerBound)) to \(String(Self.eloRange.upperBound)).").foregroundStyle(.red)
+                                        }
+                                    }
+                                }
+                            } else if level == .full {
+                                Text("Always plays its best move, and thinks for up to five seconds.")
+                            }
                         }
                     }
                 }
+            }
+            // Only standard chess has the stronger engine.
+            .onChange(of: variant, initial: true) { _, variant in
+                if variant != .standard, level == .full { level = .advanced }
             }
             .navigationTitle("New Game")
             .navigationBarTitleDisplayMode(.inline)
@@ -921,9 +1058,11 @@ struct NewGameSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Start") {
-                        start(variant, players, level)
+                        // Left alone where it isn't asked for.
+                        start(variant, players, level, eloIsValid ? Int(elo) : nil)
                         dismiss()
                     }
+                    .disabled(asksElo && !eloIsValid)
                     .fontWeight(.semibold)
                     .accessibilityIdentifier("start-new-game")
                 }

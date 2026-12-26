@@ -100,9 +100,14 @@ final class WoodenBoardScene: SCNView {
     /// The square whose piece is in the player's hand, and that piece.
     private var heldSquare: Int?
     private var heldNode: SCNNode?
-    /// The live game: guesses which piece and square the player means (`MovePredictor`),
-    /// shows a drop shadow instead of legal-move marks, and floats a tapped piece.
-    var predictsMoves = false
+    /// The live game: shows a drop shadow instead of legal-move marks, and floats a tapped piece
+    /// over its glowing square.
+    var isLive = false
+    /// Move Assist: guesses which piece and square the player means (`MovePredictor`). Off, a
+    /// touch means exactly what's under it.
+    var assistsMoves = false
+    /// Tap a piece, then tap where it goes. Off, taps on the board do nothing and pieces are dragged.
+    var tapsMove = true
     /// The tapped piece, resting a little above its square.
     private var hoveredSquare: Int?
     /// Where the carried piece will land if let go.
@@ -265,7 +270,7 @@ final class WoodenBoardScene: SCNView {
             updateCamera()
         }
         labelsNode.isHidden = !coordinates
-        let destinations = predictsMoves ? [] : game.destinations
+        let destinations = isLive ? [] : game.destinations
         var changed = Set<Int>()
         var departed: [Int: (node: SCNNode, code: UInt8)] = [:]
         var arrived: [Int] = []
@@ -287,16 +292,15 @@ final class WoodenBoardScene: SCNView {
             }
             let piece = ChessPiece(code)
             let coordinate = ChessMove.name(of: index)
-            // The live game shows the chosen piece by floating it, not with a mark.
-            let selected = !predictsMoves && game.selectedSquare == index
+            let selected = game.selectedSquare == index
             let destination = destinations.contains(index)
             let hint = game.hint?.source == index || game.hint?.destination == index
             // The live game leaves no trace of the last move on the board.
-            let last = !predictsMoves && (game.lastMove?.source == index || game.lastMove?.destination == index)
+            let last = !isLive && (game.lastMove?.source == index || game.lastMove?.destination == index)
             let check = game.inCheck && piece?.type == 1 && piece?.white == game.whiteToMove
             let mark: UIColor?
             switch (selected, hint, check, last, destination) {
-            case (true, _, _, _, _): mark = UIColor(red: 0.96, green: 0.75, blue: 0.31, alpha: 0.65)
+            case (true, _, _, _, _): mark = UIColor(red: 0.30, green: 0.70, blue: 0.16, alpha: 0.75)
             case (_, true, _, _, _): mark = UIColor(red: 0.98, green: 0.75, blue: 0.22, alpha: 0.62)
             case (_, _, true, _, _): mark = UIColor(red: 0.78, green: 0.19, blue: 0.12, alpha: 0.66)
             case (_, _, _, true, _): mark = UIColor(red: 0.94, green: 0.75, blue: 0.42, alpha: 0.31)
@@ -312,7 +316,7 @@ final class WoodenBoardScene: SCNView {
                     marker.geometry?.firstMaterial?.diffuse.contents = mark
                 }
                 let scale: Float = selected || hint || check || last ? 2.9 : 1
-                if marker.scale.x != scale { marker.scale = SCNVector3(scale, 1, scale) }
+                if marker.scale.x != scale { marker.scale = SCNVector3(scale, scale, 1) }
             }
 
             let element = boardSquares[index]
@@ -326,7 +330,7 @@ final class WoodenBoardScene: SCNView {
             let arrival = animate ? choreograph(departed: departed, arrived: arrived) : nil
             updateTray(squares: game.squares, dropDelay: arrival)
         }
-        if predictsMoves { hover(game.selectedSquare, changed: changed) }
+        if isLive { hover(game.selectedSquare, changed: changed) }
     }
 
     private static func readingOrder(_ index: Int, flipped: Bool) -> Int {
@@ -629,10 +633,12 @@ final class WoodenBoardScene: SCNView {
             handleClock(part)
             return
         }
+        // The touch picked the piece up. Put it down first, so that choosing it can float it.
+        returnHeldPiece()
+        guard tapsMove else { return }
         let point = gesture.location(in: self)
-        // With a piece chosen, a tap near one of its moves plays it.
-        if predictsMoves, let selected = lastState?.selectedSquare, let spot = boardPoint(at: point, height: 0),
-           let destination = predictor?.destination(for: selected, near: SIMD2(spot.x, spot.z)) {
+        // With a piece chosen, a tap on (or, with Move Assist, near) one of its moves plays it.
+        if let destination = tappedDestination(at: point) {
             onTap?(destination)
             return
         }
@@ -657,8 +663,18 @@ final class WoodenBoardScene: SCNView {
         case .ended:
             pieceDragActive = false
             defer { dragSource = nil }
-            if heldSquare != nil {
-                if cameraMovedDuringDrag { returnHeldPiece() } else { releaseHeldPiece() }
+            if let held = heldSquare {
+                let moved = gesture.translation(in: self)
+                if cameraMovedDuringDrag {
+                    returnHeldPiece()
+                } else if tapsMove, hypot(moved.x, moved.y) < HandTuning.tapSlop, held != lastState?.selectedSquare,
+                          heldLanding == held {
+                    // A tap that wobbled: choose the piece.
+                    returnHeldPiece()
+                    onTap?(held)
+                } else {
+                    releaseHeldPiece()
+                }
             } else if !cameraMovedDuringDrag, let source = dragSource,
                       let destination = square(at: point, preferringPieces: false) {
                 onDrag?(source, destination)
@@ -1565,7 +1581,9 @@ enum HandTuning {
     /// How high a piece rises when the player picks it up.
     static let pickUpLift: Float = 0.75
     /// How high a tapped (chosen) piece floats above its square.
-    static let hoverLift: Float = 0.22
+    static let hoverLift: Float = 0.34
+    /// How far a touch may slide, in points, and still be a tap on the piece.
+    static let tapSlop: CGFloat = 24
     /// Height above the board where touches are aimed when guessing the piece: about the
     /// middle of a piece, where a finger actually lands on it.
     static let aimHeight: Float = 0.35
@@ -1632,7 +1650,13 @@ extension WoodenBoardScene {
         spot.x = min(max(spot.x, -4.6), 4.6)
         spot.z = min(max(spot.z, -4.6), 4.6)
         node.simdPosition = spot
-        if predictsMoves, let source = heldSquare { showDropShadow(on: landing(for: source, at: spot)) }
+        if isLive, let source = heldSquare { showDropShadow(on: shadowSquare(for: source, at: spot)) }
+    }
+
+    /// Where the piece in the player's hand would land if let go now.
+    fileprivate var heldLanding: Int? {
+        guard let heldSquare, let heldNode else { return nil }
+        return landing(for: heldSquare, at: heldNode.simdPosition)
     }
 
     /// Lets go over a square: the move is offered to the game, and the piece goes home if refused.
@@ -1662,7 +1686,10 @@ extension WoodenBoardScene {
     }
 
     private func putBack(_ node: SCNNode, on square: Int, after delay: TimeInterval = 0) {
-        let home = SCNAction.move(to: SCNVector3(Self.restingPosition(square)), duration: HandTuning.putBack)
+        // A chosen piece goes back to floating over its square.
+        var rest = Self.restingPosition(square)
+        if square == hoveredSquare { rest.y += HandTuning.hoverLift }
+        let home = SCNAction.move(to: SCNVector3(rest), duration: HandTuning.putBack)
         home.timingMode = .easeInEaseOut
         node.runAction(.sequence([.wait(duration: delay), home]), forKey: "hand")
     }
@@ -1963,11 +1990,11 @@ extension WoodenBoardScene {
 
 extension WoodenBoardScene {
     fileprivate var predictor: MovePredictor? {
-        guard predictsMoves, let lastState else { return nil }
+        guard isLive, assistsMoves, let lastState else { return nil }
         return MovePredictor(lastState)
     }
 
-    /// The piece a touch at `point` picks up: the predicted one in the live game, otherwise
+    /// The piece a touch at `point` picks up: the predicted one with Move Assist, otherwise
     /// whatever is under the finger.
     fileprivate func grabSquare(at point: CGPoint) -> Int? {
         let direct = pieceHit(at: point)
@@ -1983,13 +2010,33 @@ extension WoodenBoardScene {
         return direct
     }
 
-    /// True when a piece is chosen and this touch is near one of its moves: it's a tap to
+    /// True when a piece is chosen and this touch is on one of its moves: it's a tap to
     /// play there, not a reach for a neighbouring piece.
     fileprivate func aimsAtDestination(_ point: CGPoint) -> Bool {
-        guard let predictor, let selected = lastState?.selectedSquare,
-              let spot = boardPoint(at: point, height: 0),
-              let destination = predictor.destination(for: selected, near: SIMD2(spot.x, spot.z)) else { return false }
-        return destination != selected
+        guard tapsMove, let destination = tappedDestination(at: point) else { return false }
+        return destination != lastState?.selectedSquare
+    }
+
+    /// Where a tap at `point` sends the chosen piece (its own square puts it down), or nil when
+    /// the tap isn't about that piece.
+    fileprivate func tappedDestination(at point: CGPoint) -> Int? {
+        guard isLive, let state = lastState, let selected = state.selectedSquare else { return nil }
+        if let predictor {
+            return boardPoint(at: point, height: 0).flatMap { predictor.destination(for: selected, near: SIMD2($0.x, $0.z)) }
+        }
+        let touched = pieceHit(at: point), under = squareOnBoardPlane(at: point)
+        if let touched, state.destinations.contains(touched) { return touched }
+        guard let under, state.destinations.contains(under) else { return nil }
+        // Another piece of the player's in front of that square is what they touched. The chosen
+        // one, floating, is not in the way.
+        if let touched, touched != selected, ChessPiece(state.squares[touched])?.white == state.whiteToMove { return nil }
+        return under
+    }
+
+    /// The square to shade under a carried piece: none where it can't be put down.
+    fileprivate func shadowSquare(for source: Int, at position: SIMD3<Float>) -> Int? {
+        guard let square = landing(for: source, at: position) else { return nil }
+        return square == source || lastState?.targets[source]?.contains(square) == true ? square : nil
     }
 
     /// The square a piece carried from `source` lands on if let go at `position` (board space).

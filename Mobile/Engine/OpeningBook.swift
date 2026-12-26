@@ -16,6 +16,8 @@ struct OpeningBook: Sendable {
         static let depth = [8, 12, 18]
         /// How willing each level's opponent is to enter a line that is worse for it, in centipawns.
         static let tolerance = [70, 80, 60]
+        /// The same at full strength: only lines that cost next to nothing.
+        static let strictTolerance = 25
         static let styles: [[Style: Double]] = [
             [.classic: 1.0, .lively: 0.35, .wide: 0.15],
             [.classic: 0.6, .lively: 1.0, .wide: 0.4],
@@ -64,14 +66,16 @@ struct OpeningBook: Sendable {
     }
 
     /// A book move for the side to move, or nil to start thinking. `family` is the opening the
-    /// opponent had in mind last move; it keeps to it while it can.
-    func move<R: RandomNumberGenerator>(after played: [String], tier: Int, family: String?, record: Record,
+    /// opponent had in mind last move; it keeps to it while it can. `strict` leaves out gambits
+    /// and other lines that give something away.
+    func move<R: RandomNumberGenerator>(after played: [String], tier: Int, family: String?, record: Record, strict: Bool = false,
                                         using random: inout R) -> Line? {
         guard played.count < Tuning.depth[tier] else { return nil }
         let white = played.count.isMultiple(of: 2)
+        let tolerance = strict ? Tuning.strictTolerance : Tuning.tolerance[tier]
         let open = lines.filter {
             $0.moves.count > played.count && $0.moves.starts(with: played)
-                && (white ? $0.score : -$0.score) >= -Tuning.tolerance[tier]
+                && (white ? $0.score : -$0.score) >= -tolerance
         }
         guard !open.isEmpty else { return nil }
         let families = Dictionary(grouping: open, by: \.family)
